@@ -4,6 +4,7 @@
 	--sub: var(--semantic-color-text-secondary);
 	--line: var(--semantic-color-border-secondary);
 	--paper: var(--semantic-color-background-canvas);
+	--ro-card-paper: var(--ember-rail, var(--paper));
 	--link: var(--semantic-color-text-link);
 	--fill: var(--semantic-color-background-fill-primary);
 	--gold: #f1be58;
@@ -292,6 +293,11 @@
 	border-radius: 3px;
 	padding: 0.65rem 0.8rem;
 	margin-block: 0 0.9rem;
+}
+.ro-overview .ro-capture,
+.ro-overview .ro-capture :is(input, textarea, select),
+.ro-overview .ro-board .ro-task > button:first-of-type:not(:hover) {
+	background-color: var(--ro-card-paper);
 }
 .ro-capture:focus-within {
 	border-color: var(--link);

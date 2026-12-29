@@ -1,3 +1,7 @@
+## [0.4.1]
+
+- In **smeidu’s choice**, the task-entry box and board cards use the same warm ivory as the sidebar.
+
 ## [0.4.0]
 
 - Create tasks directly above the board. Enter adds a task; Shift + Enter adds a description. Assign to an agent to review the message before sending. Due dates, board notes and web links are optional.

@@ -269,6 +269,23 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.settled(".ro-session-fold a");
 		await b.click(".ro-session-fold summary");
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "board.png"));
+		if (process.env.REFRAME_COMPANION) {
+			const path = `/w/${store.pi}/${project}?app=pi.coding.app`;
+			await page.open(`${path}&modal=pi.chrome.me/preferences`);
+			await b.settled("[data-reframe-switch]");
+			await b.click("[data-reframe-switch]");
+			await b.settled('[data-rf-option="smeidu"]');
+			await b.click('[data-rf-option="smeidu"]');
+			await b.wait('document.documentElement.dataset.rfTheme === "smeidu"');
+			await page.open(path);
+			await b.settled(".ro-board .ro-task button");
+			const palette = await b.evaluate(`(() => {
+				const bg = sel => getComputedStyle(document.querySelector(sel)).backgroundColor;
+				return [bg("[data-coding-sidebar]"), bg(".ro-capture"), bg(".ro-capture textarea"), bg(".ro-board .ro-task button")];
+			})()`);
+			assert.deepEqual(palette, Array(4).fill("rgb(251, 243, 233)"));
+			if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "board-ember.png"));
+		}
 		await b.click(".ro-start");
 		await b.wait(
 			`document.querySelector('[data-stage="In progress"]')?.innerText.includes('Confirm the meeting point')`,
