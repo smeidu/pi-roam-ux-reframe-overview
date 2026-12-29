@@ -2,7 +2,7 @@
 
 A project home for [Pi Roam](https://docs.earendil.com/pi/latest/roam). See the current decision, pick up a session, and review work from Pi without treating a draft as a finished task.
 
-Part of the **[UX-reframe plugin collection](https://github.com/search?q=user%3Asmeidu+topic%3Api-roam-ux-reframe&type=repositories)**. Overview installs independently of the appearance and usage plugin. It uses Pi Roam’s own interface fonts, theme colors and project menu. No theme switch required.
+Part of the **[UX-reframe plugin collection](https://github.com/search?q=user%3Asmeidu+topic%3Api-roam-ux-reframe&type=repositories)**. Overview works on its own or alongside [UX-reframe · UI Themes](https://github.com/smeidu/pi-roam-ux-reframe-themes). It uses Pi Roam’s own interface fonts, theme colors and project menu. No theme switch required.
 
 ![Overview showing a pinned decision, a draft ready for review, personal activity and a shared board](docs/overview.png)
 
