@@ -1,8 +1,8 @@
-# Reframe · Overview
+# UX-reframe · Overview
 
 A project home for [Pi Roam](https://docs.earendil.com/pi/latest/roam). See the current decision, pick up a session, and review work from Pi without treating a draft as a finished task.
 
-Part of the **[Reframe plugin collection](https://github.com/search?q=user%3Asmeidu+topic%3Api-roam-reframe&type=repositories)**. Overview installs independently of the appearance and usage plugin. It uses Pi Roam’s own interface fonts, theme colors and project menu. No theme switch required.
+Part of the **[UX-reframe plugin collection](https://github.com/search?q=user%3Asmeidu+topic%3Api-roam-ux-reframe&type=repositories)**. Overview installs independently of the appearance and usage plugin. It uses Pi Roam’s own interface fonts, theme colors and project menu. No theme switch required.
 
 ![Overview showing a pinned decision, a draft ready for review, personal activity and a shared board](docs/overview.png)
 
@@ -13,12 +13,12 @@ Part of the **[Reframe plugin collection](https://github.com/search?q=user%3Asme
 In **Plugins → Add plugin**, enter this Git source, review it and apply the change:
 
 ```text
-git:github.com/smeidu/pi-roam-reframe-overview@v0.2.0
+git:github.com/smeidu/pi-roam-ux-reframe-overview@main
 ```
 
-A Pi owner installs plugins. This source pins the release. Tested with Pi Roam **1.12.0** and the built-in Coding, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
+A Pi owner installs plugins. The `main` branch lets Pi Roam check for updates. Approve an available update in **Plugins**. For a fixed release instead, use `git:github.com/smeidu/pi-roam-ux-reframe-overview@v0.2.1`. Tested with Pi Roam **1.12.0** and the built-in Coding, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
 
-Already using v0.1.0? Use the new Git tag above. Your existing boards stay in their projects. No board migration or change to shared project settings is needed.
+Already following `main`? Check for updates before adding a source. Do not install a second copy. If your source is pinned to an earlier release, remove the **plugin source** in Plugins, then add the source above. Do not delete the board. Your existing boards stay in their projects; the internal plugin ID is unchanged.
 
 ## Use it
 
@@ -55,6 +55,6 @@ npm test
 
 **Coding integration.** The plugin replaces the `HostedView` component token to show Overview instead of Coding’s default project composer. It uses the host’s view order for other targets. Another plugin replacing that token or the project’s `CodingRailRows` entry can conflict. Pi Roam 1.12 has no child-row slot, so the project line mounts a link into its own expanded Coding list. A custom rail with different markup may omit the shortcut. No project data is created by navigation.
 
-The tests use disposable Pi Roam instances, an isolated browser and a simulated model. They exercise project navigation, the phone drawer, session and document creation, board storage, access checks, handovers, agent tool and review flow. Set `OVERVIEW_SHOTS` to a directory to save test screenshots. `REFRAME_COMPANION` optionally names a trusted local Reframe plugin folder for a compatibility run.
+The tests use disposable Pi Roam instances, an isolated browser and a simulated model. They exercise project navigation, the phone drawer, session and document creation, board storage, access checks, handovers, agent tool and review flow. Set `OVERVIEW_SHOTS` to a directory to save test screenshots. `REFRAME_COMPANION` optionally names a trusted local UX-reframe plugin folder for a compatibility run.
 
 Independent community plugin by [smeidu](https://github.com/smeidu).

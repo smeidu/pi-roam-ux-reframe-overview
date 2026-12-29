@@ -1,6 +1,6 @@
 {
-	"name": "pi-roam-reframe-overview",
-	"version": "0.2.0",
+	"name": "pi-roam-ux-reframe-overview",
+	"version": "0.2.1",
 	"description": "A Pi Roam project view with live sessions, pinned decisions, shared tasks and human review of Pi drafts.",
 	"keywords": [
 		"pi-roam-plugin"
@@ -28,5 +28,5 @@
 	},
 	"private": true,
 	"license": "UNLICENSED",
-	"repository": "github:smeidu/pi-roam-reframe-overview"
+	"repository": "github:smeidu/pi-roam-ux-reframe-overview"
 }

@@ -146,7 +146,7 @@ function ProjectPage({
 			<div className="ro-inner">
 				<div className="ro-head">
 					<div>
-						<small>Reframe / Overview</small>
+						<small>UX-reframe / Overview</small>
 						<h2>{name}</h2>
 					</div>
 					<CreateControls workspace={workspace} />

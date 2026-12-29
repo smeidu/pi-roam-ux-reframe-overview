@@ -1,3 +1,8 @@
+## [0.2.1]
+
+- The collection is now **UX-reframe**. Look for **UX-reframe · Overview** in Plugins.
+- The project pane is still called **Overview**. The plugin ID, existing board data, permissions and agent reply tool are unchanged.
+
 ## [0.2.0]
 
 - Open Overview in a Coding pane from the project name, the sidebar or the project’s ⋯ menu. The sidebar stays available.

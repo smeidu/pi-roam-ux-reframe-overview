@@ -129,7 +129,7 @@ function Dispatch({ room, task, board, change }: { room: Room; task: Task; board
 	const [sent, setSent] = useState(false);
 	const b = task.brief;
 	if (!b) return null;
-	const message = `${b.instruction}\n\nReframe Overview: reply once to this explicit brief using ${replyTool} (or its code-mode equivalent). Arguments: ${JSON.stringify({ board, reply: { id: task.id, request: b.request, kind: "draft", text: "Your draft here" } })}. Use kind "question" for clarification instead. The reply is shared with board readers: keep it under 6000 characters and exclude secrets and private session content. Do not publish, make external changes or mark work done. If the tool is unavailable, tell me in this session.`;
+	const message = `${b.instruction}\n\nUX-reframe · Overview: reply once to this explicit brief using ${replyTool} (or its code-mode equivalent). Arguments: ${JSON.stringify({ board, reply: { id: task.id, request: b.request, kind: "draft", text: "Your draft here" } })}. Use kind "question" for clarification instead. The reply is shared with board readers: keep it under 6000 characters and exclude secrets and private session content. Do not publish, make external changes or mark work done. If the tool is unavailable, tell me in this session.`;
 	return (
 		<div className="ro-dispatch">
 			<details>
