@@ -9,39 +9,44 @@ import {
 	useSelection,
 } from "@earendil-works/pi-roam/v1/web";
 import type { SessionStatus } from "@earendil-works/pi-roam/v1/web/sessions";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext, useRef, useState } from "react";
 import { BriefEditor } from "./brief.tsx";
 import { type Board, type BoardId, BoardRows, type Command, Seen, type Stage } from "./contract.ts";
-import type { Member, Snapshot, Task } from "./model.ts";
-import { TaskForm } from "./task-form.tsx";
+import { type Member, type Snapshot, stageLabel, stageOf, type Task } from "./model.ts";
+import { Composer, TaskForm } from "./task-form.tsx";
 
 // Keep the pin action tied to the selected board’s permissions and revision,
 // even when it appears beside New Session in the project header.
 export const PinTarget = createContext<HTMLSpanElement | null>(null);
 export type Room = { id: SessionId; name: string; status: SessionStatus; reason: string | undefined; href: string };
 export type Change = (command: Command) => Promise<boolean>;
-const stages: Stage[] = ["To do", "In progress", "Done"];
+const stages: Stage[] = ["To do", "In progress", "Review", "Done"];
 const time = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-function priority(t: Task, me: PersonId) {
-	return t.offer?.person === me ? 0 : t.brief ? 1 : t.stage === "In progress" ? 2 : 3;
+function session(t: Task, rooms: Room[]) {
+	return rooms.find((r) => r.id === t.brief?.session);
 }
-function assignedTo(t: Task, rooms: Room[]) {
-	return rooms.find((r) => r.id === t.brief?.session)?.name ?? "Session unavailable";
+function state(t: Task, rooms: Room[]) {
+	if (t.offer) return `Offered to ${t.offer.name}`;
+	if (!t.brief) return t.saved && t.stage !== "Done" ? "Draft saved" : "";
+	if (t.brief.answer) return t.brief.answer.kind === "question" ? "Needs input" : "Draft ready";
+	if (!t.brief.sent) return "Not sent";
+	const status = session(t, rooms)?.status;
+	return status === "working"
+		? "Session running"
+		: status === "failed"
+			? "Session failed"
+			: !status
+				? "Session unavailable"
+				: "Waiting for Pi";
 }
-function state(t: Task) {
-	return t.offer
-		? `Offered to ${t.offer.name}`
-		: t.brief?.answer?.kind === "question"
-			? "Needs input"
-			: t.brief?.answer
-				? "Draft ready"
-				: t.brief
-					? t.brief.sent
-						? "Waiting for Pi"
-						: "Not sent"
-					: t.saved
-						? "Draft saved"
-						: "";
+function attention(t: Task, me: PersonId, rooms: Room[], today: string) {
+	if (t.stage === "Done") return;
+	if (t.offer) return t.offer.person === me ? "Handover" : undefined;
+	if (t.owner.person !== me) return;
+	if (t.brief) {
+		if (t.brief.answer || !t.brief.sent || session(t, rooms)?.status === "failed") return state(t, rooms);
+	} else if (t.stage === "Review") return "Review";
+	if (t.due && t.due <= today) return t.due === today ? "Due today" : "Overdue";
 }
 export function Work({
 	workspace,
@@ -76,16 +81,24 @@ export function Work({
 	const source = rooms.find((r) => r.id === decision?.source);
 	const mineOnly = (t: Task) => t.owner.person === me || t.offer?.person === me;
 	const visible = mine ? tasks.filter(mineOnly) : tasks;
-	const pending = tasks.filter((t) => mineOnly(t) && t.stage !== "Done" && t.brief?.answer);
-	const next = tasks
-		.filter(
-			(t) =>
-				mineOnly(t) &&
-				t.stage !== "Done" &&
-				(!t.brief || (!t.brief.sent && !t.brief.answer)) &&
-				(!t.offer || t.offer.person === me),
-		)
-		.sort((a, b) => priority(a, me) - priority(b, me) || (a.due || "z").localeCompare(b.due || "z"))[0];
+	const [column, showColumn] = useState<Stage>("To do");
+	const [composer, reset] = useState(0);
+	const touch = useRef<{ x: number; y: number } | null>(null);
+	const now = new Date();
+	const today = new Date(now.valueOf() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+	// Don't turn every ordinary task into a notification. Put questions and
+	// reviews before reminders, without changing the order of the board.
+	const needs = write
+		? tasks
+				.flatMap((task) => {
+					const reason = attention(task, me, rooms, today);
+					return reason ? [{ task, reason }] : [];
+				})
+				.sort((a, b) => Number(!!b.task.brief?.answer) - Number(!!a.task.brief?.answer))
+		: [];
+	const required = new Set(needs.map(({ task }) => task.id));
+	const unread = rooms.filter((r) => r.status === "unread").length;
+	const columns = stages.map((stage) => ({ stage, group: visible.filter((t) => stageOf(t) === stage) }));
 	const joined = members.some((m) => m.person === me);
 	const change: Change = async (command) => {
 		if (!write) return false;
@@ -93,11 +106,12 @@ export function Work({
 		return result.kind === "done";
 	};
 	function open(task: string) {
+		if (!task && active) showColumn(stageOf(active));
 		report(undefined);
 		select(task);
 	}
-	if (selected && ((selected === "add" && write) || (selected === "pin" && manage) || active)) {
-		return (
+	const detail =
+		(selected === "pin" && manage) || active ? (
 			<div key={selected} className="ro-detail">
 				<button type="button" className="ro-link" onClick={() => open("")}>
 					← Overview
@@ -144,202 +158,259 @@ export function Work({
 								Save decision
 							</button>
 						</form>
-					) : active ? (
-						<TaskDetail
-							task={active}
-							board={id}
-							members={members}
-							change={change}
-							rooms={rooms}
-							edit={!!write}
-							me={me}
-							manage={!!manage}
-							close={() => open("")}
-						/>
 					) : (
-						<TaskForm
-							change={change}
-							close={() => open("")}
-							board={id}
-							revision={revision}
-							moreSessions={moreSessions}
-							rooms={rooms}
-							people={members.filter((p) => p.person !== me)}
-							finish={(id, error) => {
-								open(error ? id : "");
-								report(error);
-							}}
-						/>
+						active && (
+							<TaskDetail
+								task={active}
+								board={id}
+								members={members}
+								change={change}
+								rooms={rooms}
+								edit={!!write}
+								me={me}
+								manage={!!manage}
+								close={() => open("")}
+							/>
+						)
 					)}
 				</fieldset>
 				<ErrorLine text={action.error} />
 			</div>
-		);
-	}
+		) : null;
 	const editDecision = () => {
 		startPin(revision);
 		open("pin");
 	};
 	return (
 		<>
-			{decision ? (
-				<section className="ro-pin">
-					<div className="ro-row">
-						<strong>Pinned decision</strong>
-						{manage && (
-							<button type="button" className="ro-link ro-end" onClick={editDecision}>
-								Edit
-							</button>
-						)}
-					</div>
-					<p className="ro-text">{decision.text}</p>
-					<small>
-						{decision.by.name} · {time(decision.at)}{" "}
-						{source ? (
-							<a href={source.href}>View source →</a>
-						) : decision.source ? (
-							" · Source unavailable or not loaded"
-						) : null}
-					</small>
-				</section>
-			) : manage && pinTarget ? (
-				createPortal(
-					<button type="button" className="ro-link" data-ro-pin="" onClick={editDecision}>
-						Pin decision
-					</button>,
-					pinTarget,
-				)
-			) : null}
-			{pending.map((t) => (
-				<section className="ro-brief" data-state={t.brief?.answer?.kind} key={t.id}>
-					<div className="ro-row">
-						<strong>
-							{state(t)} · {t.title}
-						</strong>
-						<button className="ro-primary ro-end" type="button" onClick={() => open(t.id)}>
-							Review →
-						</button>
-					</div>
-					<small>Agent: {assignedTo(t, rooms)}</small>
-					<p>{t.brief?.answer?.text.slice(0, 200)}</p>
-				</section>
-			))}
-			<Catchup board={board} id={id} me={me} workspace={workspace} />
-			<div className="ro-split">
-				{sessions}
-				<section>
-					<h3>Up next for you</h3>
-					{next ? (
-						<>
+			{detail}
+			{/* Keep the inline draft mounted when a card or decision is opened. */}
+			<div hidden={!!detail}>
+				{decision ? (
+					<section className="ro-pin">
+						<div className="ro-row">
+							<strong>Pinned decision</strong>
+							{manage && (
+								<button type="button" className="ro-link ro-end" onClick={editDecision}>
+									Edit
+								</button>
+							)}
+						</div>
+						<p className="ro-text">{decision.text}</p>
+						<small>
+							{decision.by.name} · {time(decision.at)}{" "}
+							{source ? (
+								<a href={source.href}>View source →</a>
+							) : decision.source ? (
+								" · Source unavailable or not loaded"
+							) : null}
+						</small>
+					</section>
+				) : !detail && manage && pinTarget ? (
+					createPortal(
+						<button type="button" className="ro-link" data-ro-pin="" onClick={editDecision}>
+							Pin decision
+						</button>,
+						pinTarget,
+					)
+				) : null}
+				{write && (
+					<Composer
+						key={composer}
+						board={id}
+						change={change}
+						rooms={rooms}
+						moreSessions={moreSessions}
+						revision={revision}
+						people={members.filter((p) => p.person !== me)}
+						pending={action.pending}
+						finish={(stage, task, error) => {
+							reset((n) => n + 1);
+							showColumn(stage);
+							if (task && error) {
+								open(task);
+								report(error);
+							}
+						}}
+					/>
+				)}
+				{needs.length > 0 && (
+					<details className="ro-needs">
+						<summary>
+							Needs you · {needs.length}{" "}
 							<small>
-								{next.brief ? `Not sent · ${assignedTo(next, rooms)}` : state(next) || next.stage}{" "}
-								{next.due && `· ${next.due}`}
+								{needs[0]?.reason} · {needs[0]?.task.title}
 							</small>
-							<h4>{next.title}</h4>
-							<p>{next.note.slice(0, 200)}</p>
-							<button type="button" className="ro-primary" onClick={() => open(next.id)}>
-								{next.brief ? "Review message →" : "Open task →"}
+						</summary>
+						{needs.map(({ task, reason }) => (
+							<button type="button" className="ro-attention" key={task.id} onClick={() => open(task.id)}>
+								<span>{reason}</span>
+								<strong>{task.title}</strong>
+								<small>
+									{task.brief?.answer?.text.slice(0, 100) ??
+										(task.offer ? `From ${task.owner.name}` : (session(task, rooms)?.name ?? task.due))}
+								</small>
+								<span>→</span>
 							</button>
-						</>
-					) : (
-						<p>
-							{pending.length
-								? "Review Pi’s response above before continuing."
-								: tasks.some((t) => t.owner.person === me && t.brief)
-									? "Open your brief in Project work to check its status."
-									: "No tasks waiting for you."}
-						</p>
-					)}
-				</section>
-			</div>
-			<section className="ro-work">
-				<div className="ro-row">
-					<h3>Project work</h3>
-					<div className="ro-tabs">
-						<button type="button" aria-pressed={!list} onClick={() => layout(false)}>
-							Board
+						))}
+					</details>
+				)}
+				<section className="ro-work" aria-label="Project work">
+					<div className="ro-row">
+						<div className="ro-tabs">
+							<button type="button" aria-pressed={!list} onClick={() => layout(false)}>
+								Board
+							</button>
+							<button type="button" aria-pressed={list} onClick={() => layout(true)}>
+								List
+							</button>
+						</div>
+						<button className="ro-end" type="button" aria-pressed={mine} onClick={() => filter(!mine)}>
+							Mine only
 						</button>
-						<button type="button" aria-pressed={list} onClick={() => layout(true)}>
-							List
-						</button>
+						{!write && <small>Read only</small>}
 					</div>
-					<button className="ro-end" type="button" aria-pressed={mine} onClick={() => filter(!mine)}>
-						Mine only
-					</button>
-					{write ? (
-						<button data-new-task="" type="button" className="ro-primary" onClick={() => open("add")}>
-							+ Add task
-						</button>
-					) : (
-						<small>Read only</small>
+					<ErrorLine text={action.error} />
+					{!list && (
+						<fieldset className="ro-columns" aria-label="Board column">
+							{columns.map(({ stage, group }) => (
+								<button
+									key={stage}
+									type="button"
+									data-column={stage}
+									data-notice={group.some((t) => required.has(t.id)) ? "" : undefined}
+									aria-pressed={column === stage}
+									onClick={() => showColumn(stage)}
+								>
+									{stageLabel(stage)} <small>{group.length}</small>
+								</button>
+							))}
+						</fieldset>
 					)}
-				</div>
-				<ErrorLine text={action.error} />
-				<div className={list ? "ro-list" : "ro-board"}>
-					{stages.map((stage) => {
-						const group = visible.filter((t) => t.stage === stage);
-						return (
-							// biome-ignore lint/a11y/noStaticElementInteractions: optional drag shortcut; task buttons expose every move by keyboard.
-							<section
-								key={stage}
-								data-stage={stage}
-								onDragOver={(e) => {
-									if (drag) e.preventDefault();
-								}}
-								onDrop={(e) => {
-									if (!drag) return;
-									e.preventDefault();
-									void change({ op: "move", stage, id: drag });
-									dragging("");
-								}}
-							>
-								<h4>
-									{stage} <small>{group.length}</small>
-								</h4>
-								{group.map((t) => {
-									const can = !!write && me === t.owner.person && !t.offer && !t.brief;
-									return (
-										<div className="ro-task" key={t.id}>
-											{list && (
-												<input
-													type="checkbox"
-													aria-label={`Complete ${t.title}`}
-													disabled={!can || action.pending}
-													checked={t.stage === "Done"}
-													onChange={() =>
-														change({ op: "move", id: t.id, stage: t.stage === "Done" ? "To do" : "Done" })
-													}
-												/>
-											)}
-											<button
-												type="button"
-												draggable={!list && can}
-												onDragStart={(e) => {
-													e.dataTransfer.setData("text/plain", t.id);
-													dragging(t.id);
-												}}
-												onDragEnd={() => dragging("")}
-												onClick={() => open(t.id)}
-											>
-												<strong>{t.title}</strong>
-												{t.brief && <span className="ro-agent">Agent: {assignedTo(t, rooms)}</span>}
-												{state(t) && <span data-state={t.brief?.answer?.kind}>{state(t)}</span>}
-												<small>
-													{t.brief && "Reviewer: "}
-													{t.owner.name}
-													{me === t.owner.person ? " (you)" : ""}
-													{t.due && ` · ${t.due}`}
-												</small>
-											</button>
-										</div>
-									);
-								})}
-								{!group.length && <small>Nothing here</small>}
-							</section>
-						);
-					})}
-				</div>
-				<div className="ro-row">
+					<div
+						className={list ? "ro-list" : "ro-board"}
+						onTouchStart={(e) => {
+							const point = e.touches[0];
+							touch.current = e.touches.length === 1 && point ? { x: point.clientX, y: point.clientY } : null;
+						}}
+						onTouchEnd={(e) => {
+							const start = touch.current,
+								end = e.changedTouches[0];
+							touch.current = null;
+							if (list || !start || !end || e.touches.length) return;
+							const dx = end.clientX - start.x,
+								dy = end.clientY - start.y;
+							if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+								const next = stages[stages.indexOf(column) + (dx < 0 ? 1 : -1)];
+								if (next) showColumn(next);
+							}
+						}}
+					>
+						{columns.map(({ stage, group }) => {
+							return (
+								// biome-ignore lint/a11y/noStaticElementInteractions: optional drag shortcut; task buttons expose every move by keyboard.
+								<section
+									key={stage}
+									data-stage={stage}
+									data-current={column === stage ? "" : undefined}
+									onDragOver={(e) => {
+										if (drag) e.preventDefault();
+									}}
+									onDrop={(e) => {
+										if (!drag) return;
+										e.preventDefault();
+										void change({ op: "move", stage, id: drag });
+										dragging("");
+									}}
+								>
+									<h4>
+										{stageLabel(stage)} <small>{group.length}</small>
+									</h4>
+									{group.map((t) => {
+										const can = !!write && me === t.owner.person && !t.offer && !t.brief;
+										const status = state(t, rooms);
+										return (
+											<div className="ro-task" key={t.id} data-needs={required.has(t.id) ? "" : undefined}>
+												{list && (
+													<input
+														type="checkbox"
+														aria-label={`Complete ${t.title}`}
+														disabled={!can || action.pending}
+														checked={t.stage === "Done"}
+														onChange={() =>
+															change({
+																op: "move",
+																id: t.id,
+																stage: t.stage === "Done" ? "To do" : "Done",
+															})
+														}
+													/>
+												)}
+												<button
+													type="button"
+													draggable={!list && can}
+													onDragStart={(e) => {
+														e.dataTransfer.setData("text/plain", t.id);
+														dragging(t.id);
+													}}
+													onDragEnd={() => dragging("")}
+													onClick={() => {
+														showColumn(stage);
+														open(t.id);
+													}}
+												>
+													<strong>{t.title}</strong>
+													{t.note && !t.brief && !list && (
+														<small className="ro-description">{t.note}</small>
+													)}
+													{t.brief && (
+														<span className="ro-agent">
+															Agent: {session(t, rooms)?.name ?? "Unavailable"}
+														</span>
+													)}
+													{status && <span data-state={t.brief?.answer?.kind}>{status}</span>}
+													<small>
+														{t.brief && "Reviewer: "}
+														{t.owner.name}
+														{me === t.owner.person ? " (you)" : ""}
+														{t.due && ` · ${t.due}`}
+													</small>
+												</button>
+												{!list && can && stage === "To do" && (
+													<button
+														className="ro-start ro-link"
+														type="button"
+														disabled={action.pending}
+														aria-label={`Start ${t.title}`}
+														onClick={async () => {
+															if (await change({ op: "move", stage: "In progress", id: t.id }))
+																showColumn("In progress");
+														}}
+													>
+														Start →
+													</button>
+												)}
+											</div>
+										);
+									})}
+									{!group.length && <small className="ro-none">No tasks</small>}
+								</section>
+							);
+						})}
+					</div>
+				</section>
+				<details className="ro-fold ro-session-fold">
+					<summary>
+						Sessions{" "}
+						<small>
+							{rooms.length}
+							{unread ? ` · ${unread} unread` : ""}
+						</small>
+					</summary>
+					{sessions}
+				</details>
+				<Catchup board={board} id={id} me={me} workspace={workspace} />
+				<div className="ro-row ro-footer">
 					{write && (
 						<button
 							type="button"
@@ -358,7 +429,7 @@ export function Work({
 						Board settings
 					</a>
 				</div>
-			</section>
+			</div>
 		</>
 	);
 }
@@ -393,9 +464,14 @@ function TaskDetail({
 			<h2>{t.title}</h2>
 			<small>
 				{t.brief && "Reviewer: "}
-				{t.owner.name} · {t.stage} {t.due && `· ${t.due}`}
+				{t.owner.name} · {stageLabel(stageOf(t))} {t.due && `· ${t.due}`}
 			</small>
-			<p className="ro-text">{t.note}</p>
+			{t.note && <p className="ro-text">{t.note}</p>}
+			{t.link && (
+				<a href={t.link} rel="noreferrer" target="_blank">
+					{t.link} ↗
+				</a>
+			)}
 			{free && (
 				<div className="ro-row">
 					{stages.map((stage) => (
@@ -406,7 +482,7 @@ function TaskDetail({
 							disabled={stage === t.stage}
 							onClick={() => change({ op: "move", id, stage })}
 						>
-							{stage}
+							{stageLabel(stage)}
 						</button>
 					))}
 					<button type="button" className="ro-link" onClick={() => set(true)}>
@@ -497,16 +573,15 @@ function Catchup({ board, id, me, workspace }: { board: Snapshot; id: BoardId; m
 	const value = row?.marks[Seen.name];
 	const seen = typeof value === "number" ? value : 0;
 	const unread = board.activity.filter((a, i) => a.person !== me && board.revision - i > seen);
-	const [all, setAll] = useState(false);
+
 	if (!board.activity.length) return null;
-	const list = all ? board.activity : row ? unread.slice(0, 3) : [];
 	return (
-		<section className="ro-log">
+		<details className="ro-log ro-fold">
+			<summary>
+				Project activity <small>{row && unread.length ? `${unread.length} new` : board.activity.length}</small>
+			</summary>
 			<div className="ro-row">
-				<strong>{row && unread.length ? `Since you left · ${unread.length}` : "Board activity"}</strong>
-				<button className="ro-link" type="button" aria-expanded={all} onClick={() => setAll(!all)}>
-					{all ? "Show less" : `All activity (${board.activity.length})`}
-				</button>
+				{row && unread.length > 0 && <strong>Since you left · {unread.length}</strong>}
 				{marks && row && unread.length > 0 && (
 					<button
 						type="button"
@@ -523,7 +598,7 @@ function Catchup({ board, id, me, workspace }: { board: Snapshot; id: BoardId; m
 				)}
 			</div>
 			<ErrorLine text={action.error} />
-			{list.map((a, i) => (
+			{board.activity.map((a, i) => (
 				<div className="ro-entry" key={`${a.at}-${i}`}>
 					<span>{a.what}</span>
 					<small>
@@ -531,6 +606,6 @@ function Catchup({ board, id, me, workspace }: { board: Snapshot; id: BoardId; m
 					</small>
 				</div>
 			))}
-		</section>
+		</details>
 	);
 }

@@ -141,9 +141,9 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 			1,
 		);
 		await b.click("[data-new-task]");
-		await b.settled("input[name=title]");
-		await b.type("input[name=title]", "Proofread the introduction");
-		await b.click(".ro-detail button[type=submit]");
+		await b.settled("textarea[name=capture]");
+		await b.type("textarea[name=capture]", "Proofread the introduction");
+		await b.enter();
 		await b.settled(".ro-task button");
 		await b.reload();
 		await b.settled(".ro-task button");
@@ -197,7 +197,23 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.settled("[data-pane-chip=overview]");
 		await b.settled("[data-pane-group-end] [data-ro-add]");
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "phone.png"));
-		await b.click(".ro-split button.ro-primary");
+		assert.equal(await b.evaluate(`!!document.querySelector('.ro-needs,.ro-fold[open]')`), false);
+		await b.click('[data-column="Review"]');
+		await b.wait(`!!document.querySelector('[data-stage="Review"][data-current]')`);
+		await b.evaluate(
+			`(()=>{const el=document.querySelector('.ro-board');for(const [type,clientX] of [['touchstart',70],['touchend',220]]){const touch=new Touch({identifier:1,target:el,clientX,clientY:120});el.dispatchEvent(new TouchEvent(type,{bubbles:true,touches:type==='touchstart'?[touch]:[],changedTouches:[touch]}))}})()`,
+		);
+		await b.wait(`!!document.querySelector('[data-column="In progress"][aria-pressed=true]')`);
+		assert.equal(
+			await b.evaluate(`Array.from(document.querySelectorAll('.ro-board section')).filter(e=>e.offsetWidth).length`),
+			1,
+		);
+		await b.click('[data-column="To do"]');
+		await b.click(".ro-tabs button:nth-child(2)");
+		await b.settled(".ro-list input[type=checkbox]");
+		await b.click(".ro-tabs button");
+		await b.settled(".ro-board .ro-task button");
+		await b.click(".ro-task button");
 		await b.settled(".ro-brief textarea");
 		await b.type(".ro-brief textarea", "Draft one sentence.");
 		await b.click(".ro-brief button[type=submit]");
@@ -213,12 +229,12 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.wait('document.querySelector(".ro-task")?.innerText.includes("Waiting for Pi")');
 		for (const [title, stage] of [
 			["Check trail distances", 2],
-			["Collect route notes", 3],
+			["Collect route notes", 4],
 		] as const) {
 			await b.click("[data-new-task]");
-			await b.settled("input[name=title]");
-			await b.type("input[name=title]", title);
-			await b.click(".ro-detail button[type=submit]");
+			await b.settled("textarea[name=capture]");
+			await b.type("textarea[name=capture]", title);
+			await b.click("[data-ro-task-form] .ro-primary");
 			await b.wait(`document.querySelector('.ro-task button')?.innerText.includes('${title}')`);
 			await b.click(".ro-task button");
 			const button = `.ro-detail fieldset > .ro-row button:nth-child(${stage})`;
@@ -229,6 +245,9 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 			await b.settled("[data-new-task]");
 		}
 
+		await b.type("[data-new-task]", "Confirm the meeting point");
+		await b.enter();
+		await b.settled(".ro-start");
 		// Exercise delivery to the real page; the separate harness test covers the tool call.
 		await server.host.root(
 			async (context) => {
@@ -242,6 +261,20 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 			ctx,
 			{ principal: { kind: "worker", session: sessionOf(room) } },
 		);
+		await b.settled(".ro-log summary");
+		await b.wait(`document.querySelector('.ro-needs')?.innerText.includes('Draft ready')`);
+		assert.match(await b.text('[data-stage="Review"] .ro-task'), /Proofread/);
+		assert.equal(await b.evaluate(`!!document.querySelector('.ro-fold[open]')`), false);
+		await b.click(".ro-session-fold summary");
+		await b.settled(".ro-session-fold a");
+		await b.click(".ro-session-fold summary");
+		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "board.png"));
+		await b.click(".ro-start");
+		await b.wait(
+			`document.querySelector('[data-stage="In progress"]')?.innerText.includes('Confirm the meeting point')`,
+		);
+		assert.equal(await b.evaluate(`!!document.querySelector('[data-stage="In progress"] .ro-agent')`), false);
+		await b.click(".ro-log summary");
 		await b.settled(".ro-log .ro-end");
 		assert.match(await b.text(".ro-log"), /Since you left/);
 		// Even a second project without a board has its own link, alongside the project with a board.
@@ -253,15 +286,20 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "review.png"));
 		await b.click(".ro-log .ro-end");
 		await b.wait('!document.querySelector(".ro-log .ro-end")');
-		await b.click(".ro-brief .ro-primary");
+		await b.click(".ro-log summary");
+		await b.type("[data-new-task]", "Unfinished title");
+		await b.click(".ro-needs summary");
+		await b.settled(".ro-attention");
+		await b.click(".ro-attention");
 		await b.settled(".ro-brief .ro-primary");
 		await b.click(".ro-brief .ro-primary");
 		await b.settled(".ro-saved");
 		assert.match(await b.text(".ro-saved"), /two kilometres/);
 		await b.click(".ro-detail > button");
 		await b.wait(
-			`Array.from(document.querySelectorAll('[data-stage="In progress"] .ro-task')).some(t=>t.innerText.includes('Draft saved'))`,
+			`Array.from(document.querySelectorAll('[data-stage="Review"] .ro-task')).some(t=>t.innerText.includes('Draft saved'))`,
 		);
+		assert.equal(await b.evaluate(`document.querySelector('[data-new-task]').value`), "Unfinished title");
 		assert.match(await b.text(".ro-pin"), /Hold publication/);
 		await b.click(".ro-pin button");
 		await b.settled("textarea[name=text]");
@@ -337,7 +375,7 @@ it("shows an empty project to a viewer without offering creation", async (t) => 
 		);
 		await store.make({ workspace: project, kind: Board.name, name: "Overview", input: {}, by }, ctx);
 		await b.settled(".ro-work");
-		assert.equal(await b.evaluate(`!!document.querySelector('.ro-pin,[data-ro-pin]')`), false);
+		assert.equal(await b.evaluate(`!!document.querySelector('.ro-pin,[data-ro-pin],[data-new-task]')`), false);
 		assert.deepEqual(b.errors, []);
 	} finally {
 		await page.close(ctx);
@@ -411,16 +449,20 @@ it("assigns during creation: review, save for later, send a project brief and of
 				await b.evaluate(`Array.from(document.querySelector('[name=assignee]').options,o=>o.textContent)`),
 				["Me", "Research", "Reviewer"],
 			);
-			await b.type("input[name=title]", title);
+			await b.type("textarea[name=capture]", title);
 			await b.evaluate(
 				`(()=>{const s=document.querySelector('[name=assignee]');s.value=Array.from(s.options).find(o=>o.textContent==='${label}').value;s.dispatchEvent(new Event('change',{bubbles:true}))})()`,
 			);
 		};
 		const submit = "[data-ro-task-form] .ro-primary";
 		await choose("Compare two routes", "Research");
-		await b.settled("[name=instruction]");
+		await b.settled("[data-ro-later]");
+		await b.click(".ro-tools .ro-link");
 		await b.type("[name=note]", "Discuss the options at our next review.");
-		await b.type("[name=instruction]", "Summarize the trade-offs and flag missing information.");
+		await b.type("[name=link]", "https://example.org/route");
+		await b.evaluate(
+			`(()=>{const e=document.querySelector('[data-new-task]');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'Compare two routes\\nSummarize the trade-offs and flag missing information.');e.dispatchEvent(new Event('input',{bubbles:true}))})()`,
+		);
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "assignment.png"));
 		await b.click(submit);
 		await b.settled("[data-ro-send]");
@@ -429,7 +471,7 @@ it("assigns during creation: review, save for later, send a project brief and of
 		assert.match(await b.text("[data-ro-preview]"), /Compare two routes/);
 		const message = await b.evaluate<string>(`document.querySelector('.ro-dispatch details .ro-text').textContent`);
 		assert.match(message, /trade-offs/);
-		assert.doesNotMatch(message, /Discuss the options/);
+		assert.doesNotMatch(message, /Discuss the options|example\.org/);
 		await b.click(".ro-dispatch .ro-link");
 		await b.settled("[data-ro-later]");
 		assert.equal(
@@ -442,11 +484,14 @@ it("assigns during creation: review, save for later, send a project brief and of
 		await b.settled(".ro-agent");
 		assert.match(await b.text(".ro-task"), /Not sent/);
 		await count(1);
+		await b.click(".ro-task button");
+		await b.settled('.ro-detail a[href="https://example.org/route"]');
+		await b.click(".ro-detail > button");
 		await b.size(PHONE);
 		await b.settled("[data-pane-chip=overview]");
 		await choose("Check the trail length", "Research");
-		await b.settled("[name=instruction]");
-		await b.type("[name=instruction]", "Return a draft with distances.");
+		await b.settled("[data-ro-later]");
+
 		assert(
 			await b.evaluate(
 				`document.querySelector('.ro-overview').scrollWidth<=document.querySelector('.ro-overview').clientWidth`,
@@ -490,14 +535,14 @@ it("assigns during creation: review, save for later, send a project brief and of
 				ctx,
 			);
 		await b.reload();
-		await b.wait(`!!document.querySelector('[data-ro-load-sessions]')`);
+		await b.settled("form [data-ro-load-sessions]");
 		await b.click("[data-new-task]");
 		await b.settled("select[name=assignee]");
-		await b.type("input[name=title]", "Still editing");
+		await b.type("textarea[name=capture]", "Still editing");
 		await b.settled("form [data-ro-load-sessions]");
 		await b.click("form [data-ro-load-sessions]");
 		await b.wait(`document.querySelectorAll('select[name=assignee] option').length===54`);
-		assert.equal(await b.evaluate(`document.querySelector('[name=title]').value`), "Still editing");
+		assert.equal(await b.evaluate(`document.querySelector('[name=capture]').value`), "Still editing");
 		assert.equal(await b.evaluate(`document.querySelector('[name=assignee]').value`), "");
 		assert.deepEqual(b.errors, []);
 	} finally {

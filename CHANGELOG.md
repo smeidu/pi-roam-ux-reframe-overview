@@ -1,3 +1,10 @@
+## [0.4.0]
+
+- Create tasks directly above the board. Enter adds a task; Shift + Enter adds a description. Assign to an agent to review the message before sending. Due dates, board notes and web links are optional.
+- **Needs you** combines questions, reviews, incoming handovers and reminders. Sessions and activity fold away below the board.
+- **To do, Working, Review, Done** separate work stages from session status. Existing boards need no migration. Saving a draft leaves it in Review until you decide what happens next.
+- On phones, tap or swipe between columns. List view still shows the whole checklist.
+
 ## [0.3.0]
 
 - Choose **Assign to** when creating a task: yourself, an agent in a visible project session, or someone on the board’s handover list.

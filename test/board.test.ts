@@ -14,7 +14,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 import { Board, type Command, replyTool } from "../contract.ts";
-import { apply, empty, type Snapshot } from "../model.ts";
+import { apply, empty, type Snapshot, stageLabel, stageOf } from "../model.ts";
 import { overview } from "../plugin.ts";
 import server from "../server.ts";
 import { fixture as install } from "./fixture.ts";
@@ -99,7 +99,7 @@ it("rejects spoofed, stale, duplicate and cancelled replies; only owner can save
 	assert.throws(() => change({ op: "save", id }, user));
 	change({ op: "save", id });
 	assert.equal(task.saved?.text, "Friday");
-	assert.equal(task.stage, "In progress");
+	assert.equal(task.stage, "Review");
 	change({ ...ask, request: "c" });
 	change({ op: "cancel", id });
 	assert.throws(() => apply(board, { session, reply: { ...reply, request: "c" } }, 45));
@@ -214,11 +214,47 @@ it("reserves an agent task without dispatching, then binds the reply and review 
 	apply(board, { session, reply }, 45);
 	assert.throws(() => change({ op: "save", id }, user));
 	change({ op: "save", id });
-	assert.equal(first.stage, "In progress");
+	assert.equal(first.stage, "Review");
 	assert.equal(first.owner.person, task.owner.person);
 	change({ op: "move", id, stage: "Done" });
 	change({ op: "remove", id });
 	change(add);
 	assert.notEqual(board.tasks[0]?.id, id);
 	assert.throws(() => apply(board, { session, reply }, 46));
+});
+
+it("shows legacy drafts in Review; explicit revision and completion remain separate", () => {
+	const { task, change, id, board } = fixture();
+	task.stage = "In progress";
+	task.brief = {
+		session,
+		request: "legacy",
+		instruction: "Check this",
+		sent: true,
+		answer: { kind: "draft", text: "Previous draft" },
+	};
+	assert.equal(stageOf(task), "Review");
+	assert.equal(task.stage, "In progress");
+	change({ op: "ask", session, id, request: "edit", text: "Revise that." });
+	change({ op: "sent", id, request: "edit" });
+	assert.equal(stageLabel(stageOf(task)), "Working");
+	apply(board, { session, reply: { id, request: "edit", kind: "question", text: "Which section?" } }, 45);
+	assert.equal(stageLabel(stageOf(task)), "Working");
+	change({ op: "ask", session, id, request: "answer", text: "The first." });
+	apply(board, { session, reply: { id, request: "answer", kind: "draft", text: "Revised." } }, 46);
+	change({ op: "sent", id, request: "answer" });
+	assert.equal(stageOf(task), "Review");
+	change({ op: "save", id });
+	assert.equal(stageOf(task), "Review");
+	change({ op: "move", stage: "Done", id });
+	assert.equal(stageOf(task), "Done");
+});
+it("accepts web references only and leaves task movement independent of dispatch", () => {
+	const { task, change, id } = fixture();
+	for (const link of ["javascript:alert(1)", "file:///etc/hosts", "https://user:password@example.org", "not a link"])
+		assert.throws(() => change({ ...added, link }));
+	change({ ...added, id, op: "edit", link: "https://example.org/route" });
+	assert.equal(task.link, "https://example.org/route");
+	change({ op: "move", stage: "Review", id });
+	assert.equal(task.brief, undefined);
 });

@@ -16,7 +16,7 @@ In **Plugins → Add plugin**, enter this Git source, review it and apply the ch
 git:github.com/smeidu/pi-roam-ux-reframe-overview@main
 ```
 
-A Pi owner installs plugins. The `main` branch lets Pi Roam check for updates. Approve an available update in **Plugins**. For a fixed release instead, use `git:github.com/smeidu/pi-roam-ux-reframe-overview@v0.3.0`. Tested with Pi Roam **1.12.0** and the built-in Coding, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
+A Pi owner installs plugins. The `main` branch lets Pi Roam check for updates. Approve an available update in **Plugins**. For a fixed release instead, use `git:github.com/smeidu/pi-roam-ux-reframe-overview@v0.4.0`. Tested with Pi Roam **1.12.0** and the built-in Coding, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
 
 Already following `main`? Check for updates before adding a source. Do not install a second copy. If your source is pinned to an earlier release, remove the **plugin source** in Plugins, then add the source above. Do not delete the board. Your existing boards stay in their projects; the internal plugin ID is unchanged.
 
@@ -25,17 +25,19 @@ Already following `main`? Check for updates before adding a source. Do not insta
 1. In Coding, click a project name, choose **Overview** under the expanded project, or use **⋯ → Overview**. All three open the project pane, keeping the sidebar on desktop and the drawer on phones. A project with no board still has Overview. The folder icon folds and unfolds the tree.
 2. The **Overview** tab uses the same window header as Chat. **+** beside the tab opens Pi Roam’s New menu for that project. **New Session** beside the project name opens its composer. Both follow your permissions. You can already follow the project’s visible sessions and their live status.
 3. Choose **Create shared board** when you want to share work. The default board is part of the same Overview row. Use **Board settings** for sharing and management. Separately named boards keep their own links. Editors can choose **Pin decision** beside **New Session** and optionally link a source. The decision panel appears only while a decision is pinned. To unpin, choose **Edit**, clear the text and save. Source links don’t grant anyone session access.
-4. Choose **Add task → Assign to**. Keep **Me**, choose a project agent session, or offer the task to a person. **Mine only** includes work you delegate to an agent and incoming offers.
-5. **Since you left** shows recent board changes by other people and Pi. **Mark all seen** updates your personal board mark, not other readers’ marks or any session’s unread status. Open **All activity** for the last 40 board changes.
+4. Type directly in **What should be done?** The first line is the title. **Shift + Enter** adds a description. Choose **Assign to**, or keep **Me**. Press **Enter** to add your task, offer it to a person or preview an agent message. **+ Details** reveals due date, a web link and board notes.
+5. **Needs you** appears only when there’s something to act on: questions, drafts, handover offers, reviews, unsent messages, failed sessions or due work. Expand it to open the relevant task. **Mine only** includes delegated work you review and incoming offers.
+6. The board has **To do → Working → Review → Done**. **Start** moves your own task to Working without contacting an agent. Drag cards or open a card to move it. **List** keeps the checklist. On phones, tap or swipe between columns. [Phone preview](docs/phone.png)
+7. Expand **Sessions** or **Project activity** below the board. **Mark all seen** updates your personal board mark, not other readers’ marks or any session’s unread status. Activity keeps the last 40 board changes.
 
 ## Assign a task
 
 - **Me** creates a task you own. You can edit it, move it between stages or use the checklist.
-- **Project agents** lists visible sessions in this project, not a list of models. Choose a session and add instructions. **Review message** previews the title, instructions and reply routing before any task is created. **Create task & send** saves the task first, then sends the message as you. Notes and the due date stay on the board. If delivery is uncertain, check the session before retrying from the saved task.
-- **Save without sending** keeps an agent task in **To do**. Reopen it to send later or close the brief. Sending moves it to **In progress**. You remain the reviewer and decide when it’s done.
+- **Project agents** lists visible sessions in this project, not a list of models. Choose a session. The lines after the title become the instructions. **Review message** previews the title, instructions and reply routing before any task is created. **Create task & send** saves the task first, then sends the message as you. The separate board notes, attached link and due date stay on the board. If delivery is uncertain, check the session before retrying from the saved task.
+- **Save without sending** keeps an agent task in **To do**. Reopen it to send later or close the brief. Sending moves it to **Working**. Questions appear as **Needs input**; a returned draft moves to **Review**. Saving it does not mark the task done. You remain the reviewer and decide when it’s done.
 - **People** lists others who chose **Make me available for handovers** on this board. **Offer task** creates a task and an offer together. You stay responsible until the recipient accepts. They can decline, or you can withdraw.
 
-[See the assignment form](docs/assignment.png) · [Review before sending](docs/assignment-review.png)
+[See the inline composer](docs/assignment.png) · [Review before sending](docs/assignment-review.png)
 
 ## Ask Pi on an existing task
 
@@ -65,6 +67,8 @@ npm test
 **Coding integration.** The plugin replaces the `HostedView` component token to show Overview instead of Coding’s default project composer. It uses the host’s view order for other targets. Another plugin replacing that token or the project’s `CodingRailRows` entry can conflict. Pi Roam 1.12 has no child-row slot, so the project line mounts a link into its own expanded Coding list. A custom rail with different markup may omit the shortcut. No project data is created by navigation.
 
 The tests use disposable Pi Roam instances, an isolated browser and a simulated model. They exercise project navigation, the phone drawer, session and document creation, board storage, access checks, handovers, agent tool and review flow. Set `OVERVIEW_SHOTS` to a directory to save test screenshots. `REFRAME_COMPANION` optionally names a trusted local UX-reframe plugin folder for a compatibility run.
+
+The board-first layout and the separation of task stages from agent activity were inspired by Armin Ronacher’s [Kanbanestrator design](https://github.com/mitsuhiko/pi-kanban-orchestrator/blob/main/docs/DESIGN.md). Overview uses existing project sessions, without requiring Git or starting an agent when a card moves.
 
 Independent community plugin by [smeidu](https://github.com/smeidu).
 

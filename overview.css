@@ -23,7 +23,7 @@
 	user-select: text;
 }
 .ro-inner {
-	max-width: 68rem;
+	max-width: 88rem;
 	margin: auto;
 	padding: clamp(14px, 3cqw, 38px);
 }
@@ -175,14 +175,6 @@
 	margin: 1.6rem 0;
 	gap: 1.5rem;
 }
-.ro-split > section:last-child:not(.ro-empty) {
-	padding-inline-start: 1.5rem;
-	border-inline-start: 1px solid var(--line);
-	display: flex;
-	align-items: start;
-	flex-direction: column;
-	gap: 0.55rem;
-}
 .ro-sessions h3 {
 	margin-bottom: 0.55rem;
 }
@@ -198,43 +190,12 @@
 	font-weight: 640;
 	color: var(--link);
 }
-.ro-work,
-.ro-log,
 .ro-detail details {
 	border-top: 1px solid var(--line);
 	padding-block: 1.15rem;
 }
 .ro-tabs {
 	gap: 0;
-}
-.ro-tabs button {
-	border-radius: 0;
-}
-.ro-board {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 1rem;
-}
-.ro-overview [data-stage] {
-	margin-block: 1.15rem 0.6rem;
-	min-height: 5rem;
-}
-.ro-overview [data-stage] h4 {
-	margin-bottom: 0.75rem;
-}
-.ro-overview [data-stage] h4::before {
-	content: "";
-	display: inline-block;
-	width: 0.65rem;
-	height: 0.65rem;
-	margin-right: 0.5rem;
-	background: var(--sub);
-}
-.ro-overview [data-stage="In progress"] h4::before {
-	background: var(--gold);
-}
-.ro-overview [data-stage="Done"] h4::before {
-	background: var(--green);
 }
 .ro-task button {
 	width: 100%;
@@ -286,28 +247,11 @@
 .ro-detail {
 	max-width: 46rem;
 }
-.ro-detail :is(form, fieldset, .ro-dispatch),
-.ro-log > .ro-entry {
+.ro-detail :is(form, fieldset, .ro-dispatch) {
 	display: grid;
 	gap: 0.85rem;
 	grid-template-columns: minmax(0, 1fr);
 	padding-block: 0.75rem;
-}
-.ro-detail form[hidden] {
-	display: none;
-}
-.ro-assignment {
-	display: grid;
-	grid-template-columns: minmax(0, 1.5fr) minmax(11rem, 1fr);
-	gap: 1rem;
-}
-.ro-assignment label {
-	min-width: 0;
-}
-@container (max-width: 32rem) {
-	.ro-assignment {
-		grid-template-columns: minmax(0, 1fr);
-	}
 }
 .ro-task .ro-agent {
 	color: var(--ink);
@@ -343,47 +287,306 @@
 .ro-overview details[open] summary {
 	margin-bottom: 0.75rem;
 }
-.ro-log > .ro-entry {
-	gap: 0.2rem;
+.ro-overview .ro-capture {
+	border: 1px solid var(--line);
+	border-radius: 3px;
+	padding: 0.65rem 0.8rem;
+	margin-block: 0 0.9rem;
+}
+.ro-capture:focus-within {
+	border-color: var(--link);
+}
+.ro-overview [data-new-task] {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	border: 0;
+	padding: 0;
+	resize: none;
+	min-height: 2.1rem;
+	field-sizing: content;
+	max-height: 12rem;
+}
+.ro-overview [data-new-task]:focus-visible {
+	outline: none;
+}
+.ro-capture form > small,
+.ro-capture .ro-note {
+	display: block;
+	margin-top: 0.3rem;
+}
+.ro-capture .ro-note .ro-link {
+	margin-inline-start: 0.6rem;
+}
+.ro-tools label {
+	font-size: 0.875rem;
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	min-width: 0;
+	color: var(--sub);
+	white-space: nowrap;
+}
+.ro-tools select {
+	max-width: min(18rem, 36cqw);
+	padding: 0.3rem 0.4rem;
+	color: var(--ink);
+	border-color: var(--line);
+}
+.ro-tools button {
+	min-height: 2rem;
+}
+.ro-options:not([hidden]),
+.ro-capture .ro-dispatch {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.6rem;
+}
+.ro-options:not([hidden]) {
 	border-top: 1px solid var(--line);
+	margin-top: 0.65rem;
+	padding-block: 0.75rem;
 }
-@container (max-width: 42rem) {
-	.ro-board,
-	.ro-split {
-		grid-template-columns: minmax(0, 1fr);
-		gap: 0.65rem;
-	}
-	.ro-split > section:last-child:not(.ro-empty) {
-		grid-row: 1;
-		border: 0;
-		padding: 0 0 1rem;
-	}
-	.ro-overview button {
-		min-height: 2.55rem;
-	}
-	.ro-work > .ro-row h3 {
-		width: 100%;
-	}
-	.ro-work > .ro-row {
-		gap: 0.4rem;
-	}
-	.ro-work > .ro-row button {
-		padding-inline: 0.5rem;
-	}
-	.ro-work > .ro-row .ro-primary {
-		margin-left: auto;
-	}
+.ro-options label {
+	display: grid;
+	font-size: 0.92rem;
+	gap: 0.3rem;
+	min-width: 0;
 }
-
-.ro-log {
-	padding-block: 0.25rem;
+.ro-extras {
+	display: grid;
+	grid-template-columns: minmax(11rem, 1fr) minmax(0, 2fr);
+	gap: 0.8rem;
+}
+.ro-overview .ro-needs {
+	border-inline-start: 3px solid var(--coral);
+	background: color-mix(in srgb, var(--coral) 8%, var(--paper));
+	margin-bottom: 0.8rem;
+}
+.ro-needs summary {
+	padding: 0.75rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ro-needs summary small {
+	font-weight: 400;
+	margin-inline-start: 0.7rem;
+}
+.ro-needs[open] summary small {
+	display: none;
+}
+.ro-overview .ro-needs[open] summary {
+	margin: 0;
+}
+.ro-needs .ro-attention {
+	display: grid;
+	grid-template-columns: 7rem minmax(0, 1fr) minmax(0, 1fr) auto;
+	align-items: center;
+	text-align: start;
+	width: 100%;
+	gap: 0.55rem;
+	border: 0;
+	border-top: 1px solid var(--line);
+	border-radius: 0;
+}
+.ro-attention span {
+	color: var(--link);
+}
+.ro-work {
+	padding-block: 0.15rem 0.8rem;
+}
+.ro-work > .ro-row button {
+	border: 0;
+	background: none;
+	color: var(--sub);
+	border-radius: 0;
+	padding: 0.3rem 0.65rem;
+}
+.ro-work > .ro-row button[aria-pressed="true"] {
+	color: var(--ink);
+	font-weight: 600;
+	background: none;
+	box-shadow: inset 0 -2px var(--link);
+}
+.ro-work > .ro-row {
 	border-bottom: 1px solid var(--line);
-	border-top: 0;
+}
+.ro-columns {
+	display: none;
+}
+.ro-board {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 0.75rem;
+}
+.ro-overview [data-stage] {
+	margin-block: 0.9rem;
+	min-height: 6rem;
+	--stage: var(--sub);
+}
+.ro-overview [data-stage="In progress"],
+.ro-overview [data-column="In progress"] {
+	--stage: var(--gold);
+}
+.ro-overview [data-stage="Review"],
+.ro-overview [data-column="Review"] {
+	--stage: var(--lilac);
+}
+.ro-overview [data-stage="Done"],
+.ro-overview [data-column="Done"] {
+	--stage: var(--green);
+}
+.ro-overview [data-stage] h4 {
+	margin-bottom: 0.7rem;
+	font-size: 0.96rem;
+}
+.ro-overview [data-stage] h4::before {
+	content: "";
+	display: inline-block;
+	width: 0.6rem;
+	height: 0.6rem;
+	margin-right: 0.45rem;
+	background: var(--stage);
+}
+.ro-description {
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+.ro-columns button[data-notice] small::after {
+	content: "";
+	display: inline-block;
+	width: 0.4rem;
+	height: 0.4rem;
+	background: var(--coral);
+	margin: 0.1rem 0 0.1rem 0.25rem;
+	border-radius: 50%;
+}
+.ro-board .ro-task:has(.ro-start) {
+	position: relative;
+}
+.ro-task:has(.ro-start) small:last-child {
+	padding-inline-end: 4rem;
+}
+.ro-overview .ro-task .ro-start,
+.ro-overview .ro-task .ro-start:enabled:hover {
+	position: absolute;
+	inset-inline-end: 0.28rem;
+	bottom: 0.28rem;
+	width: auto;
+	min-height: 1.75rem;
+	padding: 0 0.45rem;
+	align-items: center;
+	font-size: 0.88rem;
+}
+.ro-board .ro-none {
+	opacity: 0.75;
+}
+.ro-task[data-needs] button {
+	border-inline-start: 3px solid var(--coral);
+}
+.ro-overview .ro-task button {
+	padding: 0.72rem;
+	gap: 0.32rem;
+	overflow-wrap: anywhere;
+}
+.ro-overview .ro-task strong {
+	font-size: 0.96rem;
+}
+.ro-fold {
+	border-top: 1px solid var(--line);
+	padding: 0.75rem 0.1rem;
+}
+.ro-fold summary small {
+	font-weight: 400;
+	margin-inline-start: 0.4rem;
+}
+.ro-session-fold h3 {
+	display: none;
+}
+.ro-footer {
+	border-top: 1px solid var(--line);
+	padding-top: 0.6rem;
 }
 .ro-log > .ro-entry {
 	display: flex;
 	justify-content: space-between;
 	flex-wrap: wrap;
+	gap: 0.2rem;
+	border-top: 1px solid var(--line);
+	padding-block: 0.55rem;
+}
+@container (max-width: 46rem) {
+	.ro-split {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.65rem;
+	}
+	.ro-columns {
+		display: flex;
+	}
+	.ro-columns button {
+		flex: 1;
+		display: grid;
+		align-content: center;
+		border: none;
+		border-radius: 0;
+		padding: 0.45rem 0.1rem;
+		background: none;
+		font-size: 0.875rem;
+	}
+	.ro-columns button[aria-pressed="true"] {
+		font-weight: 600;
+		box-shadow: inset 0 -3px var(--stage, var(--sub));
+		background: none;
+	}
+	.ro-board {
+		display: block;
+		touch-action: pan-y pinch-zoom;
+		min-height: 8rem;
+	}
+	.ro-board > [data-stage]:not([data-current]),
+	.ro-board h4 {
+		display: none;
+	}
+	.ro-overview button {
+		min-height: 2.55rem;
+	}
+	.ro-overview .ro-needs .ro-attention {
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 0.2rem;
+	}
+	.ro-attention strong,
+	.ro-attention small {
+		grid-column: 1;
+	}
+	.ro-attention span:last-child {
+		grid-column: 2;
+		grid-row: 1 / 4;
+	}
+}
+@container (max-width: 32rem) {
+	.ro-extras {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.ro-tools {
+		gap: 0.42rem;
+	}
+	.ro-tools label {
+		gap: 0.25rem;
+	}
+	.ro-tools select {
+		max-width: 29cqw;
+	}
+	.ro-tools .ro-primary {
+		margin-inline-start: auto;
+		padding-inline: 0.6rem;
+	}
+	.ro-capture .ro-note .ro-link {
+		display: block;
+		margin: 0;
+	}
 }
 .ro-window {
 	flex: 1;

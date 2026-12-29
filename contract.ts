@@ -39,9 +39,9 @@ const key = str({ min: 1, max: 64 });
 const title = str({ min: 1, max: 160 });
 const text = str({ min: 1, max: 2000 });
 const date = str({ max: 10 });
-export const Stage = union([lit("To do"), lit("In progress"), lit("Done")]);
+export const Stage = union([lit("To do"), lit("In progress"), lit("Review"), lit("Done")]);
 export type Stage = Static<typeof Stage>;
-const fields = { title, note: str({ max: 2000 }), due: date };
+const fields = { title, note: str({ max: 2000 }), due: date, link: opt(str({ max: 2048 })) };
 const Assignment = union([
 	obj({ kind: lit("person"), recipient: PersonId }),
 	obj({ kind: lit("agent"), session: SessionId, request: str({ min: 1, max: 40 }), text: str({ max: 2000 }) }),

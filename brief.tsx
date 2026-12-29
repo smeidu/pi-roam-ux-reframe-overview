@@ -160,8 +160,8 @@ export function Dispatch({
 						</p>
 					</div>
 					<small>
-						People in this session can see the message. The board keeps the instructions and reply. Notes and the
-						due date stay on the board.
+						People in this session can see the message. The board keeps the instructions and reply. Board notes,
+						links and due dates are not sent.
 					</small>
 				</>
 			)}

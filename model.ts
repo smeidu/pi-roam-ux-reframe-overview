@@ -13,6 +13,7 @@ export type Task = {
 	id: string;
 	title: string;
 	note: string;
+	link?: string;
 	due: string;
 	stage: Stage;
 	owner: Member;
@@ -40,7 +41,7 @@ function deny(): never {
 function nonempty(text: string) {
 	return text.trim() || reject("Enter some text.");
 }
-function details(input: Pick<Task, "due" | "title" | "note">) {
+function details(input: Pick<Task, "due" | "title" | "note" | "link">) {
 	const due = input.due;
 	if (
 		due &&
@@ -49,7 +50,18 @@ function details(input: Pick<Task, "due" | "title" | "note">) {
 			new Date(due).toISOString().slice(0, 10) !== due)
 	)
 		reject("Invalid due date.");
-	return { due, title: nonempty(input.title), note: input.note.trim() };
+	const link = input.link?.trim() || undefined;
+	if (link) {
+		let url: URL;
+		try {
+			url = new URL(link);
+		} catch {
+			return reject("Enter a full web link.");
+		}
+		if (!["http:", "https:"].includes(url.protocol) || url.username || url.password)
+			reject("Use an HTTP or HTTPS link without credentials.");
+	}
+	return { due, link, title: nonempty(input.title), note: input.note.trim() };
 }
 // A new task's exact reply address can be previewed before the board write.
 // A revision can be committed only once, even if a caller reuses a request ID.
@@ -62,6 +74,13 @@ export function assignedBrief(revision: number, title: string, a: Extract<Assign
 			instruction: [title.trim(), a.text.trim()].filter(Boolean).join("\n\n"),
 		},
 	};
+}
+// Boards from before Review stored returned drafts under In progress.
+export function stageOf(task: Task): Stage {
+	return task.brief?.answer?.kind === "draft" ? "Review" : task.stage;
+}
+export function stageLabel(stage: Stage) {
+	return stage === "In progress" ? "Working" : stage;
 }
 // Runs inside a single database transaction on a private copy. Human writes use
 // optimistic concurrency; agent replies match a specific pending turn instead.
@@ -76,7 +95,7 @@ export function apply(board: Snapshot, m: Mutation, now: number) {
 		const t = board.tasks.find((t) => t.id === r.id);
 		if (!t?.brief || t.brief.session !== m.session || t.brief.request !== r.request || t.brief.answer) deny();
 		t.brief.answer = { kind: r.kind, text: nonempty(r.text) };
-		t.stage = "In progress";
+		t.stage = r.kind === "draft" ? "Review" : "In progress";
 		return log("Pi", `${r.kind === "draft" ? "Returned draft" : "Asked a question"} · ${t.title}`);
 	}
 	if (m.command.op !== "sent" && m.revision !== board.revision)
@@ -155,6 +174,7 @@ export function apply(board: Snapshot, m: Mutation, now: number) {
 		if (!b) deny();
 		if (c.op === "save") {
 			if (b.answer?.kind !== "draft") deny();
+			t.stage = stageOf(t);
 			t.saved = { text: b.answer.text, session: b.session, by: actor, at: now };
 		}
 		delete t.brief;
@@ -173,7 +193,7 @@ export function apply(board: Snapshot, m: Mutation, now: number) {
 	switch (c.op) {
 		case "move":
 			t.stage = c.stage;
-			return note(c.stage);
+			return note(stageLabel(c.stage));
 		case "edit":
 			Object.assign(t, details(c));
 			return note("Edited");
