@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "smeidu.reframe.overview",
+	"version": "0.1.0",
+	"title": "Reframe · Overview",
+	"description": "A Pi Roam project view with live sessions, pinned decisions, shared tasks and human review of Pi drafts.",
+	"requires": ["pi.coding", "pi.sessions", "pi.harness"],
+	"icon": "group"
+}
