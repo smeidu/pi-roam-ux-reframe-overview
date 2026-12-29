@@ -101,6 +101,25 @@ function ProjectPage({
 	const recent = rooms.slice(0, 4);
 	const [all, setAll] = useState(false);
 	const unread = rooms.filter((r) => r.status === "unread").length;
+	const moreSessions = (
+		<>
+			{selection.kind === "ready" && selection.moreAfter && (
+				<button
+					className="ro-link"
+					data-ro-load-sessions=""
+					type="button"
+					disabled={load.pending}
+					onClick={() => {
+						setAll(true);
+						void load.run((ctx) => selection.more(ctx));
+					}}
+				>
+					Load more sessions
+				</button>
+			)}
+			<ErrorLine text={load.error} />
+		</>
+	);
 	const sessions = (
 		<section className="ro-sessions">
 			<h3>Sessions {unread > 0 && <small> · {unread} unread</small>}</h3>
@@ -125,21 +144,10 @@ function ProjectPage({
 					{all ? "Show fewer" : "Show all loaded"}
 				</button>
 			)}
-			{selection.kind === "ready" && selection.moreAfter && (
-				<button
-					type="button"
-					disabled={load.pending}
-					onClick={() => {
-						setAll(true);
-						void load.run((ctx) => selection.more(ctx));
-					}}
-				>
-					Load more
-				</button>
-			)}
-			<ErrorLine text={load.error} />
+			{moreSessions}
 		</section>
 	);
+	const view = { workspace, rooms, sessions, moreSessions };
 	return (
 		<OverviewPane workspace={workspace}>
 			<div className="ro-overview" data-reframe-overview="">
@@ -152,19 +160,16 @@ function ProjectPage({
 						</div>
 					</div>
 					<PinTarget.Provider value={pinTarget}>
-						{direct ? (
-							<Shared workspace={workspace} id={direct} rooms={rooms} sessions={sessions} />
-						) : (
-							<Dashboard workspace={workspace} create={create} rooms={rooms} sessions={sessions} />
-						)}
+						{direct ? <Shared {...view} id={direct} /> : <Dashboard {...view} create={create} />}
 					</PinTarget.Provider>
 				</div>
 			</div>
 		</OverviewPane>
 	);
 }
-type Props = { workspace: WorkspaceId; rooms: Room[]; sessions: React.ReactNode };
-function Dashboard({ workspace, create, rooms, sessions }: Props & { create: boolean }) {
+type Props = { workspace: WorkspaceId; rooms: Room[]; sessions: React.ReactNode; moreSessions: React.ReactNode };
+function Dashboard({ create, ...view }: Props & { create: boolean }) {
+	const { workspace, sessions } = view;
 	const list = useThings(workspace, { kind: Board });
 	const action = useAction();
 	const make = useMakeIn();
@@ -188,7 +193,7 @@ function Dashboard({ workspace, create, rooms, sessions }: Props & { create: boo
 						</select>
 					</label>
 				)}
-				<Shared key={id} workspace={workspace} id={id} rooms={rooms} sessions={sessions} />
+				<Shared key={id} {...view} id={id} />
 			</>
 		);
 	}
@@ -227,7 +232,8 @@ function Dashboard({ workspace, create, rooms, sessions }: Props & { create: boo
 		</div>
 	);
 }
-function Shared({ workspace, id, rooms, sessions }: Props & { id: BoardId }) {
+function Shared({ id, ...view }: Props & { id: BoardId }) {
+	const { workspace, sessions } = view;
 	const hold = useThing(Board, workspace, id, SNAPSHOT);
 	const me = useMe();
 	if (hold.kind === "failed") return <ErrorLine text={hold.error} />;
@@ -238,7 +244,5 @@ function Shared({ workspace, id, rooms, sessions }: Props & { id: BoardId }) {
 				<p>{hold.kind === "loading" ? "Opening board…" : "Board unavailable."}</p>
 			</>
 		);
-	return (
-		<Work key={id} workspace={workspace} id={id} me={me.person} held={hold.held} sessions={sessions} rooms={rooms} />
-	);
+	return <Work key={id} {...view} id={id} me={me.person} held={hold.held} />;
 }

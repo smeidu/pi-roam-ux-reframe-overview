@@ -13,6 +13,7 @@ import { createContext, type ReactNode, useContext, useState } from "react";
 import { BriefEditor } from "./brief.tsx";
 import { type Board, type BoardId, BoardRows, type Command, Seen, type Stage } from "./contract.ts";
 import type { Member, Snapshot, Task } from "./model.ts";
+import { TaskForm } from "./task-form.tsx";
 
 // Keep the pin action tied to the selected board’s permissions and revision,
 // even when it appears beside New Session in the project header.
@@ -22,19 +23,22 @@ export type Change = (command: Command) => Promise<boolean>;
 const stages: Stage[] = ["To do", "In progress", "Done"];
 const time = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 function priority(t: Task, me: PersonId) {
-	return t.offer?.person === me ? 0 : t.brief?.answer ? 1 : t.stage === "In progress" ? 2 : 3;
+	return t.offer?.person === me ? 0 : t.brief ? 1 : t.stage === "In progress" ? 2 : 3;
+}
+function assignedTo(t: Task, rooms: Room[]) {
+	return rooms.find((r) => r.id === t.brief?.session)?.name ?? "Session unavailable";
 }
 function state(t: Task) {
 	return t.offer
 		? `Offered to ${t.offer.name}`
 		: t.brief?.answer?.kind === "question"
-			? "Pi needs an answer"
+			? "Needs input"
 			: t.brief?.answer
 				? "Draft ready"
 				: t.brief
 					? t.brief.sent
 						? "Waiting for Pi"
-						: "Ready to send"
+						: "Not sent"
 					: t.saved
 						? "Draft saved"
 						: "";
@@ -46,6 +50,7 @@ export function Work({
 	held,
 	rooms,
 	sessions,
+	moreSessions,
 }: {
 	workspace: WorkspaceId;
 	id: BoardId;
@@ -53,6 +58,7 @@ export function Work({
 	held: Held<typeof Board.contract, readonly ["snapshot"]>;
 	rooms: Room[];
 	sessions: ReactNode;
+	moreSessions: ReactNode;
 }) {
 	const pinTarget = useContext(PinTarget);
 	const action = useAction(held);
@@ -61,6 +67,7 @@ export function Work({
 	const board: Snapshot = JSON.parse(held.data.snapshot);
 	const { tasks, revision, decision, members } = board;
 	const [selected, select] = useState("");
+	const [deliveryError, report] = useState<string>();
 	const [pinAt, startPin] = useState(0);
 	const [mine, filter] = useState(false);
 	const [list, layout] = useState(false);
@@ -71,7 +78,13 @@ export function Work({
 	const visible = mine ? tasks.filter(mineOnly) : tasks;
 	const pending = tasks.filter((t) => mineOnly(t) && t.stage !== "Done" && t.brief?.answer);
 	const next = tasks
-		.filter((t) => mineOnly(t) && t.stage !== "Done" && !t.brief && (!t.offer || t.offer.person === me))
+		.filter(
+			(t) =>
+				mineOnly(t) &&
+				t.stage !== "Done" &&
+				(!t.brief || (!t.brief.sent && !t.brief.answer)) &&
+				(!t.offer || t.offer.person === me),
+		)
 		.sort((a, b) => priority(a, me) - priority(b, me) || (a.due || "z").localeCompare(b.due || "z"))[0];
 	const joined = members.some((m) => m.person === me);
 	const change: Change = async (command) => {
@@ -80,6 +93,7 @@ export function Work({
 		return result.kind === "done";
 	};
 	function open(task: string) {
+		report(undefined);
 		select(task);
 	}
 	if (selected && ((selected === "add" && write) || (selected === "pin" && manage) || active)) {
@@ -88,6 +102,7 @@ export function Work({
 				<button type="button" className="ro-link" onClick={() => open("")}>
 					← Overview
 				</button>
+				<ErrorLine text={deliveryError} />
 				<fieldset disabled={action.pending}>
 					{selected === "pin" && manage ? (
 						<form
@@ -142,7 +157,19 @@ export function Work({
 							close={() => open("")}
 						/>
 					) : (
-						<TaskForm change={change} close={() => open("")} />
+						<TaskForm
+							change={change}
+							close={() => open("")}
+							board={id}
+							revision={revision}
+							moreSessions={moreSessions}
+							rooms={rooms}
+							people={members.filter((p) => p.person !== me)}
+							finish={(id, error) => {
+								open(error ? id : "");
+								report(error);
+							}}
+						/>
 					)}
 				</fieldset>
 				<ErrorLine text={action.error} />
@@ -193,6 +220,7 @@ export function Work({
 							Review →
 						</button>
 					</div>
+					<small>Agent: {assignedTo(t, rooms)}</small>
 					<p>{t.brief?.answer?.text.slice(0, 200)}</p>
 				</section>
 			))}
@@ -204,12 +232,13 @@ export function Work({
 					{next ? (
 						<>
 							<small>
-								{state(next) || next.stage} {next.due && `· ${next.due}`}
+								{next.brief ? `Not sent · ${assignedTo(next, rooms)}` : state(next) || next.stage}{" "}
+								{next.due && `· ${next.due}`}
 							</small>
 							<h4>{next.title}</h4>
 							<p>{next.note.slice(0, 200)}</p>
 							<button type="button" className="ro-primary" onClick={() => open(next.id)}>
-								Open task →
+								{next.brief ? "Review message →" : "Open task →"}
 							</button>
 						</>
 					) : (
@@ -293,8 +322,10 @@ export function Work({
 												onClick={() => open(t.id)}
 											>
 												<strong>{t.title}</strong>
+												{t.brief && <span className="ro-agent">Agent: {assignedTo(t, rooms)}</span>}
 												{state(t) && <span data-state={t.brief?.answer?.kind}>{state(t)}</span>}
 												<small>
+													{t.brief && "Reviewer: "}
 													{t.owner.name}
 													{me === t.owner.person ? " (you)" : ""}
 													{t.due && ` · ${t.due}`}
@@ -331,39 +362,6 @@ export function Work({
 		</>
 	);
 }
-function TaskForm({ task, change, close }: { task?: Task; change: Change; close: () => void }) {
-	return (
-		<form
-			onSubmit={async (e) => {
-				e.preventDefault();
-				const data = new FormData(e.currentTarget);
-				const fields = {
-					title: String(data.get("title")),
-					note: String(data.get("note")),
-					due: String(data.get("due")),
-				};
-				if (await change(task ? { op: "edit", id: task.id, ...fields } : { op: "add", ...fields })) close();
-			}}
-		>
-			<h3>{task ? "Edit task" : "New task"}</h3>
-			<label>
-				Title
-				<input required name="title" maxLength={160} defaultValue={task?.title} />
-			</label>
-			<label>
-				Notes
-				<textarea name="note" maxLength={2000} defaultValue={task?.note} />
-			</label>
-			<label>
-				Due date
-				<input name="due" type="date" defaultValue={task?.due} />
-			</label>
-			<button type="submit" className="ro-primary">
-				{task ? "Save changes" : "Add task for me"}
-			</button>
-		</form>
-	);
-}
 function TaskDetail({
 	task: t,
 	board,
@@ -394,6 +392,7 @@ function TaskDetail({
 		<>
 			<h2>{t.title}</h2>
 			<small>
+				{t.brief && "Reviewer: "}
 				{t.owner.name} · {t.stage} {t.due && `· ${t.due}`}
 			</small>
 			<p className="ro-text">{t.note}</p>

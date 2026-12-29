@@ -1,5 +1,5 @@
 import { forbidden, invalid, type PersonId, type SessionId, uuidv7 } from "@earendil-works/pi-roam/v1";
-import type { Command, Decision, Reply, Stage } from "./contract.ts";
+import type { Assignment, Command, Decision, Reply, Stage } from "./contract.ts";
 
 export type Member = { person: PersonId; name: string };
 export type Brief = {
@@ -51,6 +51,18 @@ function details(input: Pick<Task, "due" | "title" | "note">) {
 		reject("Invalid due date.");
 	return { due, title: nonempty(input.title), note: input.note.trim() };
 }
+// A new task's exact reply address can be previewed before the board write.
+// A revision can be committed only once, even if a caller reuses a request ID.
+export function assignedBrief(revision: number, title: string, a: Extract<Assignment, { kind: "agent" }>) {
+	return {
+		id: `task-${revision}-${a.request}`,
+		brief: {
+			session: a.session,
+			request: a.request,
+			instruction: [title.trim(), a.text.trim()].filter(Boolean).join("\n\n"),
+		},
+	};
+}
 // Runs inside a single database transaction on a private copy. Human writes use
 // optimistic concurrency; agent replies match a specific pending turn instead.
 export function apply(board: Snapshot, m: Mutation, now: number) {
@@ -64,6 +76,7 @@ export function apply(board: Snapshot, m: Mutation, now: number) {
 		const t = board.tasks.find((t) => t.id === r.id);
 		if (!t?.brief || t.brief.session !== m.session || t.brief.request !== r.request || t.brief.answer) deny();
 		t.brief.answer = { kind: r.kind, text: nonempty(r.text) };
+		t.stage = "In progress";
 		return log("Pi", `${r.kind === "draft" ? "Returned draft" : "Asked a question"} · ${t.title}`);
 	}
 	if (m.command.op !== "sent" && m.revision !== board.revision)
@@ -91,9 +104,22 @@ export function apply(board: Snapshot, m: Mutation, now: number) {
 			return record("Left the handover list");
 		case "add": {
 			if (board.tasks.length >= 100) reject("Remove finished tasks first (100 tasks per board).");
-			const task = { ...details(c), owner: actor, id: uuidv7(), stage: "To do" as const };
+			const a = c.assignment;
+			const fields = details(c);
+			const task: Task = {
+				...fields,
+				owner: actor,
+				stage: "To do",
+				...(a?.kind === "agent" ? assignedBrief(board.revision, fields.title, a) : { id: uuidv7() }),
+			};
+			if (a?.kind === "person") {
+				if (a.recipient === me) deny();
+				task.offer = member(a.recipient) ?? reject("Recipient not available.");
+			}
 			board.tasks.unshift(task);
-			return record(`Added · ${task.title}`);
+			return record(
+				`${task.offer ? `Offered to ${task.offer.name}` : task.brief ? "Prepared agent task" : "Added"} · ${task.title}`,
+			);
 		}
 	}
 	const t = board.tasks.find((t) => t.id === c.id) ?? reject("This task no longer exists.");
@@ -119,6 +145,7 @@ export function apply(board: Snapshot, m: Mutation, now: number) {
 		if (t.brief?.request !== c.request) deny();
 		if (!t.brief.sent && !t.brief.answer) {
 			t.brief.sent = true;
+			t.stage = "In progress";
 			return note("Sent to Pi");
 		}
 		return;

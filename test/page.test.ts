@@ -259,7 +259,9 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.settled(".ro-saved");
 		assert.match(await b.text(".ro-saved"), /two kilometres/);
 		await b.click(".ro-detail > button");
-		await b.wait(`document.querySelector('[data-stage="To do"] .ro-task')?.innerText.includes('Draft saved')`);
+		await b.wait(
+			`Array.from(document.querySelectorAll('[data-stage="In progress"] .ro-task')).some(t=>t.innerText.includes('Draft saved'))`,
+		);
 		assert.match(await b.text(".ro-pin"), /Hold publication/);
 		await b.click(".ro-pin button");
 		await b.settled("textarea[name=text]");
@@ -289,8 +291,11 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		assert.equal(await b.evaluate(`document.querySelectorAll('[data-pane-layout]').length`), 1);
 		assert.equal(await b.evaluate(`document.querySelectorAll('[data-ro-add]').length`), 0);
 		await b.click(link);
-		await b.settled("[data-ro-new-session]");
-		await b.click("[data-ro-new-session]");
+		// The outgoing session board also has a New Session button. Wait for
+		// the project pane, not a button that is about to be unmounted.
+		await b.settled(`${band} [data-pane-tab=overview][data-active]`);
+		await b.settled("[data-coding-hosted-view] [data-ro-new-session]");
+		await b.click("[data-coding-hosted-view] [data-ro-new-session]");
 		await b.settled(`${start} [contenteditable=true]`);
 		await b.type(`${start} [contenteditable=true]`, "Check the field guide.");
 		await b.enter();
@@ -333,6 +338,167 @@ it("shows an empty project to a viewer without offering creation", async (t) => 
 		await store.make({ workspace: project, kind: Board.name, name: "Overview", input: {}, by }, ctx);
 		await b.settled(".ro-work");
 		assert.equal(await b.evaluate(`!!document.querySelector('.ro-pin,[data-ro-pin]')`), false);
+		assert.deepEqual(b.errors, []);
+	} finally {
+		await page.close(ctx);
+	}
+});
+
+it("assigns during creation: review, save for later, send a project brief and offer a handover", async (t) => {
+	const { source, dir } = await fixture(t);
+	const page = await openPage(
+		{
+			plugins: [
+				source,
+				TEST_MODEL_PROVIDER,
+				...(process.env.REFRAME_COMPANION ? [process.env.REFRAME_COMPANION] : []),
+			],
+			viewport: DESKTOP,
+			colorScheme: "light",
+			as: async (server, c) => person(server, { name: "Editor", in: [(await thingsStore(server.host, c)).pi] }, c),
+		},
+		ctx,
+	);
+	const { browser: b, server } = page;
+	try {
+		const store = await thingsStore(server.host, ctx);
+		const provider = await testModelProvider(
+			server,
+			{ workspace: store.pi, by: page.as, script: ["Message received."] },
+			ctx,
+		);
+		const by = { kind: "plugin" as const, plugin: ids.plugin("test.maker") };
+		const project = await store.makeWorkspace(
+			{ workspace: store.pi, kind: Project.name, name: "Field guide", input: { folder: dir }, by },
+			ctx,
+		);
+		const input = { model: { provider, model: ids.model("faux-1"), thinking: "off" } };
+		const room = await store.makeWorkspace(
+			{ workspace: project, kind: SessionWorkspace.name, name: "Research", input, by },
+			ctx,
+		);
+		await store.makeWorkspace(
+			{ workspace: store.pi, kind: SessionWorkspace.name, name: "Outside the project", input, by },
+			ctx,
+		);
+		const thing = await store.make({ workspace: project, kind: Board.name, name: "Overview", input: {}, by }, ctx);
+		const other = await person(server, { name: "Reviewer", in: [store.pi] }, ctx);
+		await server.host.root(
+			async (c) => {
+				const ref = withTicks(await c.get(Board.contract, { workspace: project, thing }), "write");
+				assert(ref);
+				await ref.change({ revision: 0, command: { op: "join" } }, c);
+			},
+			ctx,
+			{ principal: other },
+		);
+		const count = async (n: number) =>
+			server.host.root(
+				async (c) => {
+					const ref = withTicks(await c.get(Board.contract, { workspace: project, thing }), "read");
+					assert(ref);
+					assert.equal(JSON.parse(ref.snapshot.value).tasks.length, n);
+				},
+				ctx,
+				{ principal: other },
+			);
+		await page.open(`/w/${store.pi}/${project}?app=pi.coding.app`);
+		const choose = async (title: string, label: string) => {
+			await b.settled("[data-new-task]");
+			await b.click("[data-new-task]");
+			await b.settled("select[name=assignee]");
+			assert.deepEqual(
+				await b.evaluate(`Array.from(document.querySelector('[name=assignee]').options,o=>o.textContent)`),
+				["Me", "Research", "Reviewer"],
+			);
+			await b.type("input[name=title]", title);
+			await b.evaluate(
+				`(()=>{const s=document.querySelector('[name=assignee]');s.value=Array.from(s.options).find(o=>o.textContent==='${label}').value;s.dispatchEvent(new Event('change',{bubbles:true}))})()`,
+			);
+		};
+		const submit = "[data-ro-task-form] .ro-primary";
+		await choose("Compare two routes", "Research");
+		await b.settled("[name=instruction]");
+		await b.type("[name=note]", "Discuss the options at our next review.");
+		await b.type("[name=instruction]", "Summarize the trade-offs and flag missing information.");
+		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "assignment.png"));
+		await b.click(submit);
+		await b.settled("[data-ro-send]");
+		await count(0);
+		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "assignment-review.png"));
+		assert.match(await b.text("[data-ro-preview]"), /Compare two routes/);
+		const message = await b.evaluate<string>(`document.querySelector('.ro-dispatch details .ro-text').textContent`);
+		assert.match(message, /trade-offs/);
+		assert.doesNotMatch(message, /Discuss the options/);
+		await b.click(".ro-dispatch .ro-link");
+		await b.settled("[data-ro-later]");
+		assert.equal(
+			await b.evaluate(`document.querySelector('[name=note]').value`),
+			"Discuss the options at our next review.",
+		);
+		await b.click("[data-ro-later]");
+		await b.wait(`document.querySelector('.ro-task')?.innerText.includes('Not sent')`);
+		await b.reload();
+		await b.settled(".ro-agent");
+		assert.match(await b.text(".ro-task"), /Not sent/);
+		await count(1);
+		await b.size(PHONE);
+		await b.settled("[data-pane-chip=overview]");
+		await choose("Check the trail length", "Research");
+		await b.settled("[name=instruction]");
+		await b.type("[name=instruction]", "Return a draft with distances.");
+		assert(
+			await b.evaluate(
+				`document.querySelector('.ro-overview').scrollWidth<=document.querySelector('.ro-overview').clientWidth`,
+			),
+		);
+		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "assignment-phone.png"));
+		await b.click(submit);
+		await b.settled("[data-ro-send]");
+		await count(1);
+		const exact = await b.evaluate<string>(`document.querySelector('.ro-dispatch details .ro-text').textContent`);
+		const target = JSON.parse(exact.slice(exact.indexOf("{"), exact.lastIndexOf("}") + 1));
+		await b.click("[data-ro-send]");
+		const progress = '[data-stage="In progress"] .ro-task';
+		await b.wait(`document.querySelector('${progress}')?.innerText.includes('Waiting for Pi')`);
+		await count(2);
+		assert.match(await b.text(progress), /Reviewer: Editor/);
+		assert.match(await b.text(progress), /Research/);
+		await server.host.root(
+			async (c) => {
+				const ref = withTicks(await c.get(Board.contract, { workspace: room, thing }), "respond");
+				assert(ref);
+				await ref.reply({ ...target.reply, kind: "question", text: "Include walking time?" }, c);
+			},
+			ctx,
+			{ principal: { kind: "worker", session: sessionOf(room) } },
+		);
+		await b.wait(`document.querySelector('${progress}')?.innerText.includes('Needs input')`);
+		await b.size(DESKTOP);
+		await b.settled("[data-pane-tab=overview]");
+		await choose("Review distances", "Reviewer");
+		assert.equal(await b.text(submit), "Offer task");
+		await b.click(submit);
+		await b.wait(`document.querySelector('.ro-task')?.innerText.includes('Offered to Reviewer')`);
+		await count(3);
+		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "assignment-board.png"));
+		// A project with more than one selection page can reach older sessions
+		// from the form without losing work or falling back to a different target.
+		for (let i = 0; i < 51; i++)
+			await store.makeWorkspace(
+				{ workspace: project, kind: SessionWorkspace.name, name: `Session ${i}`, input, by },
+				ctx,
+			);
+		await b.reload();
+		await b.wait(`!!document.querySelector('[data-ro-load-sessions]')`);
+		await b.click("[data-new-task]");
+		await b.settled("select[name=assignee]");
+		await b.type("input[name=title]", "Still editing");
+		await b.settled("form [data-ro-load-sessions]");
+		await b.click("form [data-ro-load-sessions]");
+		await b.wait(`document.querySelectorAll('select[name=assignee] option').length===54`);
+		assert.equal(await b.evaluate(`document.querySelector('[name=title]').value`), "Still editing");
+		assert.equal(await b.evaluate(`document.querySelector('[name=assignee]').value`), "");
 		assert.deepEqual(b.errors, []);
 	} finally {
 		await page.close(ctx);

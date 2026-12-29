@@ -116,7 +116,26 @@ export function BriefEditor({
 		</section>
 	);
 }
-function Dispatch({ room, task, board, change }: { room: Room; task: Task; board: BoardId; change: Change }) {
+// A new task is previewed before it exists. Persist it first; if delivery
+// fails, keep that one task open for retry, never create a second copy.
+type Creation = {
+	save: () => Promise<boolean>;
+	finish: (id: string, error?: string) => void;
+	back: () => void;
+};
+export function Dispatch({
+	room,
+	task,
+	board,
+	change,
+	creation,
+}: {
+	room: Room;
+	task: Pick<Task, "id" | "brief">;
+	board: BoardId;
+	change: Change;
+	creation?: Creation;
+}) {
 	const main = useMainConversation(room.id);
 	const feed = useHeld(
 		AgentConversation,
@@ -132,6 +151,20 @@ function Dispatch({ room, task, board, change }: { room: Room; task: Task; board
 	const message = `${b.instruction}\n\nUX-reframe · Overview: reply once to this explicit brief using ${replyTool} (or its code-mode equivalent). Arguments: ${JSON.stringify({ board, reply: { id: task.id, request: b.request, kind: "draft", text: "Your draft here" } })}. Use kind "question" for clarification instead. The reply is shared with board readers: keep it under 6000 characters and exclude secrets and private session content. Do not publish, make external changes or mark work done. If the tool is unavailable, tell me in this session.`;
 	return (
 		<div className="ro-dispatch">
+			{creation && (
+				<>
+					<h3>Review message to {room.name}</h3>
+					<div className="ro-brief">
+						<p className="ro-text" data-ro-preview="">
+							{b.instruction}
+						</p>
+					</div>
+					<small>
+						People in this session can see the message. The board keeps the instructions and reply. Notes and the
+						due date stay on the board.
+					</small>
+				</>
+			)}
 			<details>
 				<summary>Exact message to {room.name}</summary>
 				<p className="ro-text">{message}</p>
@@ -140,28 +173,57 @@ function Dispatch({ room, task, board, change }: { room: Room; task: Task; board
 				Pi uses the session’s existing permissions and may incur costs. Closing a brief rejects later replies; it
 				does not stop a run. Use the session to stop Pi.
 			</p>
-			{sent || b.sent ? (
-				<output>Message sent. Waiting for Pi’s reply.</output>
-			) : sender ? (
-				<button
-					type="button"
-					className="ro-primary"
-					disabled={action.pending}
-					onClick={async () => {
-						const result = await action.run((ctx) =>
-							sender.submit({ parts: [message], whenBusy: "followUp", requestId: b.request }, ctx),
-						);
-						if (result.kind === "done") {
-							setSent(true);
-							await change({ op: "sent", id: task.id, request: b.request });
-						}
-					}}
-				>
-					Send to {room.name}
-				</button>
-			) : (
-				<p>{feed.kind === "loading" ? "Connecting…" : "Sending is unavailable in this session."}</p>
-			)}
+			<div className="ro-row">
+				{sent || b.sent ? (
+					<output>Message sent. Waiting for Pi’s reply.</output>
+				) : sender ? (
+					<button
+						type="button"
+						className="ro-primary"
+						data-ro-send=""
+						disabled={action.pending}
+						onClick={async () => {
+							let created = false;
+							const result = await action.run(async (ctx) => {
+								if (creation) {
+									if (!(await creation.save())) return false;
+									created = true;
+								}
+								await sender.submit({ parts: [message], whenBusy: "followUp", requestId: b.request }, ctx);
+								return true;
+							});
+							if (result.kind === "done" && result.value) {
+								setSent(true);
+								const recorded = await change({ op: "sent", id: task.id, request: b.request });
+								creation?.finish(
+									task.id,
+									recorded
+										? undefined
+										: "Message sent, but the board could not confirm it. Check the session before retrying.",
+								);
+							} else if (created) {
+								creation?.finish(
+									task.id,
+									`Task saved. Delivery not confirmed. Check the session before retrying. ${result.kind === "failed" ? result.error : ""}`,
+								);
+							}
+						}}
+					>
+						{creation ? "Create task & send" : `Send to ${room.name}`}
+					</button>
+				) : (
+					<p>
+						{main.kind === "loading" || (main.kind === "ready" && feed.kind === "loading")
+							? "Connecting…"
+							: "Sending is unavailable in this session."}
+					</p>
+				)}
+				{creation && (
+					<button type="button" className="ro-link" disabled={action.pending || sent} onClick={creation.back}>
+						Back to task
+					</button>
+				)}
+			</div>
 			<ErrorLine text={action.error} />
 		</div>
 	);

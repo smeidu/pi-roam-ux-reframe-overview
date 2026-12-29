@@ -1,3 +1,9 @@
+## [0.3.0]
+
+- Choose **Assign to** when creating a task: yourself, an agent in a visible project session, or someone on the board’s handover list.
+- Review the agent message before creating and sending, or save the task without sending. Notes and due dates stay on the board.
+- Sent tasks move to **In progress**. Cards show the agent, human reviewer and reply status. Saving a draft never completes the task. Offers to people transfer ownership only on acceptance.
+
 ## [0.2.3]
 
 - When no decision is pinned, editors see **Pin decision** to the left of **New Session** instead of an empty panel. Pinning a decision shows the highlighted panel; unpinning it brings the text button back.

@@ -99,7 +99,7 @@ it("rejects spoofed, stale, duplicate and cancelled replies; only owner can save
 	assert.throws(() => change({ op: "save", id }, user));
 	change({ op: "save", id });
 	assert.equal(task.saved?.text, "Friday");
-	assert.equal(task.stage, "To do");
+	assert.equal(task.stage, "In progress");
 	change({ ...ask, request: "c" });
 	change({ op: "cancel", id });
 	assert.throws(() => apply(board, { session, reply: { ...reply, request: "c" } }, 45));
@@ -174,4 +174,51 @@ it("the real worker tool returns a draft from a simulated model to a board above
 	} finally {
 		await pi.close(context);
 	}
+});
+
+it("creates an offer in one write and leaves ownership with the creator until acceptance", () => {
+	const { board, task, user, change } = fixture();
+	const offer = { ...added, assignment: { kind: "person", recipient: user.person } } as const;
+	assert.throws(() => change(offer));
+	assert.equal(board.tasks.length, 1);
+	change({ op: "join" }, user);
+	assert.throws(() => change(offer, user));
+	change(offer);
+	const offered = board.tasks[0];
+	assert(offered);
+	assert.equal(offered.owner.person, task.owner.person);
+	assert.equal(offered.offer?.person, user.person);
+	assert.throws(() => change({ op: "move", id: offered.id, stage: "Done" }));
+	change({ op: "accept", id: offered.id }, user);
+	assert.equal(offered.owner.person, user.person);
+});
+it("reserves an agent task without dispatching, then binds the reply and review to the right people", () => {
+	const { board, user, task, change } = fixture();
+	const assignment = { kind: "agent", session, request: "one", text: "Write a paragraph." } as const;
+	const add = { ...added, assignment, note: "For the board only", due: "2027-01-01" };
+	change(add);
+	const first = board.tasks[0];
+	assert(first?.brief);
+	assert.equal(first.brief.instruction, "Proofread\n\nWrite a paragraph.");
+	assert.equal(first.brief.sent, undefined);
+	assert.equal(first.stage, "To do");
+	assert.equal(first.owner.person, task.owner.person);
+	const { id } = first;
+	const receipt = { op: "sent", id, request: assignment.request } as const;
+	assert.throws(() => change(receipt, user));
+	assert.throws(() => change({ ...receipt, request: "other" }));
+	change(receipt);
+	assert.equal(first.stage, "In progress");
+	const reply = { id, request: assignment.request, kind: "draft", text: "Draft" } as const;
+	assert.throws(() => apply(board, { session: ids.session("other"), reply }, 44));
+	apply(board, { session, reply }, 45);
+	assert.throws(() => change({ op: "save", id }, user));
+	change({ op: "save", id });
+	assert.equal(first.stage, "In progress");
+	assert.equal(first.owner.person, task.owner.person);
+	change({ op: "move", id, stage: "Done" });
+	change({ op: "remove", id });
+	change(add);
+	assert.notEqual(board.tasks[0]?.id, id);
+	assert.throws(() => apply(board, { session, reply }, 46));
 });

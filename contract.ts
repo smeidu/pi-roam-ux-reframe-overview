@@ -42,10 +42,15 @@ const date = str({ max: 10 });
 export const Stage = union([lit("To do"), lit("In progress"), lit("Done")]);
 export type Stage = Static<typeof Stage>;
 const fields = { title, note: str({ max: 2000 }), due: date };
+const Assignment = union([
+	obj({ kind: lit("person"), recipient: PersonId }),
+	obj({ kind: lit("agent"), session: SessionId, request: str({ min: 1, max: 40 }), text: str({ max: 2000 }) }),
+]);
+export type Assignment = Static<typeof Assignment>;
 export const Command = union([
 	obj({ op: lit("join") }),
 	obj({ op: lit("leave") }),
-	obj({ op: lit("add"), ...fields }),
+	obj({ op: lit("add"), ...fields, assignment: opt(Assignment) }),
 	obj({ op: lit("edit"), id: key, ...fields }),
 	obj({ op: lit("move"), id: key, stage: Stage }),
 	obj({ op: lit("remove"), id: key }),
