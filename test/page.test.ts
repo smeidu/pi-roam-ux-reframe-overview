@@ -161,9 +161,12 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await checkUnpinned();
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "unpinned.png"));
 		await b.size(PHONE);
+		await b.settled("[data-pane-chip=overview]");
+		await b.settled("[data-coding-rail-open]");
 		await checkUnpinned();
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "unpinned-phone.png"));
 		await b.size(DESKTOP);
+		await b.settled(band);
 		await b.settled(pin);
 		await b.click(pin);
 		await b.settled("textarea[name=text]");
