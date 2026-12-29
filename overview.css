@@ -67,25 +67,6 @@
 	justify-content: space-between;
 	flex-wrap: wrap;
 }
-.ro-head small {
-	display: block;
-	margin-bottom: 0.3rem;
-}
-.ro-head small::before {
-	content: "";
-	display: inline-block;
-	width: 2.5rem;
-	height: 0.5rem;
-	margin-right: 0.5rem;
-	background: linear-gradient(
-		to right,
-		var(--blue) 20%,
-		var(--coral) 20% 40%,
-		var(--gold) 40% 60%,
-		var(--green) 60% 80%,
-		var(--lilac) 80%
-	);
-}
 .ro-row {
 	flex-wrap: wrap;
 }
@@ -380,14 +361,19 @@
 	min-height: 0;
 	min-width: 0;
 }
-.ro-overview [data-ro-add] {
-	display: grid;
-	place-items: center;
-	aspect-ratio: 1;
-	padding: 0.35rem;
+/* Coding reserves a title-row spacer, inset and scrolling gutters for ordinary
+ * hosted pages. Only this top-level layout owns the whole area like Chat:
+ * PaneLayout handles the native title row and the pane body handles scrolling. */
+[data-coding-title-row]:has(+ div > [data-coding-hosted] > [data-coding-hosted-view] .ro-window) {
+	display: none;
 }
-.ro-create {
-	gap: 0.375rem;
+[data-coding-title-row] + div:has(> [data-coding-hosted] > [data-coding-hosted-view] .ro-window) {
+	padding: 0;
+}
+[data-coding-hosted]:has(> [data-coding-hosted-view] .ro-window),
+[data-coding-hosted-view]:has(.ro-window) {
+	--hosted-gutter: 0px;
+	overflow: hidden;
 }
 .ro-nav {
 	display: flex;

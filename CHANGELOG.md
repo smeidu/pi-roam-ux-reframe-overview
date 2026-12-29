@@ -1,3 +1,8 @@
+## [0.2.2]
+
+- Overview uses Pi Roam’s native window header, aligned with Chat, Files and Browser. Opening a board directly now shows the same header as opening its project.
+- The project’s **+** is beside the Overview tab. **New Session** stays beside the project name. A board opened inside a session uses the existing tab bar instead of adding a second one.
+
 ## [0.2.1]
 
 - The collection is now **UX-reframe**. Look for **UX-reframe · Overview** in Plugins.

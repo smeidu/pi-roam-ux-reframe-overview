@@ -68,6 +68,26 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		const start = `[data-coding-start-composer="${project}"]`;
 		const fold = `[data-coding-fold="${project}"]`;
 		await b.settled(`[data-coding-session="${room}"]`);
+		const band = "[data-title-row=up] [data-pane-tabs][data-top-band]";
+		await b.settled(band);
+		const chatBand = await b.box(band);
+		const chatTab = await b.box(`${band} [data-pane-tab][data-active]`);
+		await b.settled(`${band} [data-coding-add]`);
+		const chatAdd = await b.box(`${band} [data-coding-add]`);
+		const checkHeader = async () => {
+			const tab = `${band} [data-pane-tab=overview][data-active]`;
+			const add = `${band} [data-pane-group-end] [data-ro-add]`;
+			await b.settled(tab);
+			await b.settled(add);
+			assert.equal(await b.text(tab), "Overview");
+			assert.deepEqual(await b.box(band), chatBand);
+			const plus = await b.box(add);
+			assert.equal(plus.y, chatAdd.y);
+			assert.equal(plus.height, chatAdd.height);
+			const label = await b.box(tab);
+			assert.equal(plus.x - label.x - label.width, chatAdd.x - chatTab.x - chatTab.width);
+			assert.equal(await b.evaluate(`document.querySelectorAll('[data-pane-tabs]').length`), 1);
+		};
 		await b.settled(link);
 		await b.click(fold);
 		await b.wait(`!document.querySelector('${link}')`);
@@ -76,6 +96,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.click(row);
 		await b.settled("[data-coding-hosted-view] [data-pane-layout] [data-create-board]");
 		await b.settled("[data-coding-sidebar]");
+		await checkHeader();
 		await b.click("[data-ro-new-session]");
 		await b.settled(start);
 		await b.click(link);
@@ -106,6 +127,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		);
 		await b.settled("[data-coding-sidebar]");
 		await b.settled("[data-create-board]");
+		await checkHeader();
 		assert.match(await b.text(".ro-sessions"), /Editing/);
 		assert.doesNotMatch(await b.text(".ro-sessions"), /Outside/);
 		await b.click("[data-create-board]");
@@ -150,6 +172,8 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 				'document.querySelector(".ro-overview").scrollWidth <= document.querySelector(".ro-overview").clientWidth',
 			),
 		);
+		await b.settled("[data-pane-chip=overview]");
+		await b.settled("[data-pane-group-end] [data-ro-add]");
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "phone.png"));
 		await b.click(".ro-split button.ro-primary");
 		await b.settled(".ro-brief textarea");
@@ -223,8 +247,19 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.click(`[data-coding-thing="${other}"]`);
 		await b.wait(`document.querySelector('.ro-head h2')?.innerText==='Overview board'`);
 		await b.settled("[data-ro-settings]");
+		await checkHeader();
+		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "direct.png"));
+		await b.click("[data-ro-add]");
+		await b.settled(make);
+		await b.escape();
+		await b.wait(`!document.querySelector('[data-things-add-thing]')`);
 		await b.click("[data-ro-settings]");
 		await b.settled("[data-things-settings=thing]");
+		// A board beside Chat must use its host tab instead of nesting a second layout.
+		await page.open(`/w/${store.pi}/${project}/${room}/-/~thing/${other}?app=pi.coding.app`);
+		await b.settled("[data-coding-session] [data-pane-body] [data-reframe-overview]");
+		assert.equal(await b.evaluate(`document.querySelectorAll('[data-pane-layout]').length`), 1);
+		assert.equal(await b.evaluate(`document.querySelectorAll('[data-ro-add]').length`), 0);
 		await b.click(link);
 		await b.settled("[data-ro-new-session]");
 		await b.click("[data-ro-new-session]");

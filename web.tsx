@@ -22,7 +22,7 @@ import { markOf, reasonOf, SessionMark } from "@earendil-works/pi-roam/v1/web/se
 import { useState } from "react";
 import { Board, type BoardId, BoardView, messages, OverviewView, Sessions } from "./contract.ts";
 import { ProjectHost, projectHome } from "./hosting.tsx";
-import { BoardIcon, CreateControls, OverviewIcon, OverviewPane, ProjectLine } from "./navigation.tsx";
+import { BoardIcon, NewSession, OverviewIcon, OverviewPane, ProjectLine } from "./navigation.tsx";
 import { overview } from "./plugin.ts";
 import { type Room, Work } from "./work.tsx";
 import "./overview.css";
@@ -62,14 +62,12 @@ export default defineFacet((_host, self) => {
 });
 function Overview({ workspace, held }: WorkspaceViewProps<typeof READ>) {
 	return (
-		<OverviewPane>
-			<ProjectPage
-				key={workspace}
-				workspace={workspace}
-				name={held.data.info.name}
-				create={mayMake(held.data.makes, Board)}
-			/>
-		</OverviewPane>
+		<ProjectPage
+			key={workspace}
+			workspace={workspace}
+			name={held.data.info.name}
+			create={mayMake(held.data.makes, Board)}
+		/>
 	);
 }
 function DirectBoard({ workspace, thing }: ThingViewProps<typeof Board>) {
@@ -142,22 +140,21 @@ function ProjectPage({
 		</section>
 	);
 	return (
-		<div className="ro-overview" data-reframe-overview="">
-			<div className="ro-inner">
-				<div className="ro-head">
-					<div>
-						<small>UX-reframe / Overview</small>
+		<OverviewPane workspace={workspace}>
+			<div className="ro-overview" data-reframe-overview="">
+				<div className="ro-inner">
+					<div className="ro-head">
 						<h2>{name}</h2>
+						<NewSession workspace={workspace} />
 					</div>
-					<CreateControls workspace={workspace} />
+					{direct ? (
+						<Shared workspace={workspace} id={direct} rooms={rooms} sessions={sessions} />
+					) : (
+						<Dashboard workspace={workspace} create={create} rooms={rooms} sessions={sessions} />
+					)}
 				</div>
-				{direct ? (
-					<Shared workspace={workspace} id={direct} rooms={rooms} sessions={sessions} />
-				) : (
-					<Dashboard workspace={workspace} create={create} rooms={rooms} sessions={sessions} />
-				)}
 			</div>
-		</div>
+		</OverviewPane>
 	);
 }
 type Props = { workspace: WorkspaceId; rooms: Room[]; sessions: React.ReactNode };

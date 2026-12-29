@@ -1,9 +1,10 @@
+import { IconButton } from "@earendil-works/elanor-react";
 import { mayMake, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { AddIcon, AddThing, createPortal, useLinks, useWorkspace } from "@earendil-works/pi-roam/v1/web";
-import type { RailRow } from "@earendil-works/pi-roam/v1/web/coding";
-import { useRoute } from "@earendil-works/pi-roam/v1/web/kit";
+import { type RailRow, useSessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
+import { useDrawingApp, useRoute } from "@earendil-works/pi-roam/v1/web/kit";
 import { type PaneId, PaneLayout, paneTree } from "@earendil-works/pi-roam/v1/web/layout";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { OverviewView } from "./contract.ts";
@@ -104,47 +105,44 @@ function ProjectLink({ workspace }: { workspace: WorkspaceId }) {
 const pane = "overview" as PaneId;
 const tree = paneTree([pane]);
 const noop = () => {};
-export function OverviewPane({ children }: { children: ReactNode }) {
+const MAKES = ["makes"] as const;
+
+// A board opened inside a session already has a tab, including its group's +.
+// Project homes and boards opened as the main window own a single native pane.
+export function OverviewPane({ workspace, children }: { workspace: WorkspaceId; children: ReactNode }) {
+	const tabs = useSessionTabs();
+	const coding = useDrawingApp() === CodingApp;
+	const held = useWorkspace(tabs ? undefined : workspace, MAKES);
+	const [adding, setAdding] = useState(false);
+	const start = useStartSession();
+	if (tabs) return children;
+	const mayAdd = held.kind === "ready" && held.held.data.makes.length > 0;
+	const close = () => setAdding(false);
+	const add = () => (
+		<IconButton
+			data-ro-add=""
+			hierarchy="tertiary"
+			aria-label="New in this project"
+			title="New in this project"
+			aria-haspopup="dialog"
+			onClick={() => setAdding(true)}
+		>
+			<AddIcon />
+		</IconButton>
+	);
 	return (
 		<div className="ro-window">
 			<PaneLayout
 				tree={tree}
-				panes={[{ pane, title: "Overview", icon: OverviewIcon, closable: false, content: children }]}
+				extendIntoTitleBar={coding ? true : undefined}
+				panes={[{ pane, title: "Overview", closable: false, content: children }]}
 				focused={pane}
+				groupEnd={mayAdd ? add : undefined}
 				onFocus={noop}
 				onClose={noop}
 				onChange={noop}
 			/>
-		</div>
-	);
-}
-const MAKES = ["makes"] as const;
-export function CreateControls({ workspace }: { workspace: WorkspaceId }) {
-	const held = useWorkspace(workspace, MAKES);
-	const links = useLinks();
-	const [adding, setAdding] = useState(false);
-	const start = (place: WorkspaceId) =>
-		links.open({ kind: "workspace", workspace: place }, { kind: "app", app: CodingApp, piece: ["~new", place] });
-	if (held.kind !== "ready" || !held.held.data.makes.length) return null;
-	const close = () => setAdding(false);
-	return (
-		<div className="ro-row ro-create">
-			{mayMake(held.held.data.makes, SessionWorkspace) && (
-				<button type="button" className="ro-primary" data-ro-new-session="" onClick={() => start(workspace)}>
-					New Session
-				</button>
-			)}
-			<button
-				type="button"
-				data-ro-add=""
-				aria-label="New in this project"
-				title="New in this project"
-				aria-haspopup="dialog"
-				onClick={() => setAdding(true)}
-			>
-				<AddIcon />
-			</button>
-			{adding && (
+			{mayAdd && adding && (
 				<AddThing
 					workspace={workspace}
 					opens
@@ -154,5 +152,20 @@ export function CreateControls({ workspace }: { workspace: WorkspaceId }) {
 				/>
 			)}
 		</div>
+	);
+}
+function useStartSession() {
+	const links = useLinks();
+	return (place: WorkspaceId) =>
+		links.open({ kind: "workspace", workspace: place }, { kind: "app", app: CodingApp, piece: ["~new", place] });
+}
+export function NewSession({ workspace }: { workspace: WorkspaceId }) {
+	const held = useWorkspace(workspace, MAKES);
+	const start = useStartSession();
+	if (held.kind !== "ready" || !mayMake(held.held.data.makes, SessionWorkspace)) return null;
+	return (
+		<button type="button" className="ro-primary" data-ro-new-session="" onClick={() => start(workspace)}>
+			New Session
+		</button>
 	);
 }
