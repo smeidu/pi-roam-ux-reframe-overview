@@ -1,3 +1,7 @@
+## [0.2.3]
+
+- When no decision is pinned, editors see **Pin decision** to the left of **New Session** instead of an empty panel. Pinning a decision shows the highlighted panel; unpinning it brings the text button back.
+
 ## [0.2.2]
 
 - Overview uses Pi Roam’s native window header, aligned with Chat, Files and Browser. Opening a board directly now shows the same header as opening its project.

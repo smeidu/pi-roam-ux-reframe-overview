@@ -70,6 +70,13 @@
 .ro-row {
 	flex-wrap: wrap;
 }
+.ro-head-actions {
+	justify-content: flex-end;
+	column-gap: 1rem;
+}
+.ro-pin-target {
+	display: contents;
+}
 .ro-overview :is(button, input, textarea, select) {
 	border-radius: 3px;
 	border: 1px solid var(--semantic-color-border-primary);

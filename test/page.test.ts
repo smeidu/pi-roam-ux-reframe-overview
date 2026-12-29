@@ -148,11 +148,30 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.reload();
 		await b.settled(".ro-task button");
 		assert.match(await b.text(".ro-task"), /Proofread/);
-		await b.click(".ro-pin button");
+		const pin = ".ro-head [data-ro-pin]";
+		const checkUnpinned = async () => {
+			await b.settled(pin);
+			assert.equal(await b.text(pin), "Pin decision");
+			assert.equal(await b.evaluate(`!!document.querySelector('.ro-pin')`), false);
+			const button = await b.box(pin);
+			const sessionButton = await b.box("[data-ro-new-session]");
+			assert(button.x + button.width <= sessionButton.x);
+			assert(Math.abs(button.y + button.height / 2 - sessionButton.y - sessionButton.height / 2) < 1);
+		};
+		await checkUnpinned();
+		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "unpinned.png"));
+		await b.size(PHONE);
+		await checkUnpinned();
+		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "unpinned-phone.png"));
+		await b.size(DESKTOP);
+		await b.settled(pin);
+		await b.click(pin);
 		await b.settled("textarea[name=text]");
 		await b.type("textarea[name=text]", "Hold publication until the trail is verified.");
 		await b.click(".ro-detail button[type=submit]");
 		await b.wait('document.querySelector(".ro-pin")?.innerText.includes("trail")');
+		assert.equal(await b.text(".ro-pin button"), "Edit");
+		assert.equal(await b.evaluate(`!!document.querySelector('[data-ro-pin]')`), false);
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "desktop.png"));
 		await b.size(PHONE);
 		await b.settled(".ro-pin");
@@ -239,6 +258,11 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.click(".ro-detail > button");
 		await b.wait(`document.querySelector('[data-stage="To do"] .ro-task')?.innerText.includes('Draft saved')`);
 		assert.match(await b.text(".ro-pin"), /Hold publication/);
+		await b.click(".ro-pin button");
+		await b.settled("textarea[name=text]");
+		await b.evaluate(`document.querySelector('textarea[name=text]').value=''`);
+		await b.click(".ro-detail button[type=submit]");
+		await checkUnpinned();
 		const other = await store.make(
 			{ workspace: project, kind: Board.name, name: "Research tasks", input: {}, by },
 			ctx,
@@ -248,6 +272,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.wait(`document.querySelector('.ro-head h2')?.innerText==='Overview board'`);
 		await b.settled("[data-ro-settings]");
 		await checkHeader();
+		await checkUnpinned();
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "direct.png"));
 		await b.click("[data-ro-add]");
 		await b.settled(make);
@@ -302,6 +327,9 @@ it("shows an empty project to a viewer without offering creation", async (t) => 
 			await b.evaluate(`!!document.querySelector('[data-ro-new-session],[data-ro-add],[data-create-board]')`),
 			false,
 		);
+		await store.make({ workspace: project, kind: Board.name, name: "Overview", input: {}, by }, ctx);
+		await b.settled(".ro-work");
+		assert.equal(await b.evaluate(`!!document.querySelector('.ro-pin,[data-ro-pin]')`), false);
 		assert.deepEqual(b.errors, []);
 	} finally {
 		await page.close(ctx);

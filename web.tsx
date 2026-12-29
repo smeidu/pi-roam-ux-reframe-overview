@@ -24,7 +24,7 @@ import { Board, type BoardId, BoardView, messages, OverviewView, Sessions } from
 import { ProjectHost, projectHome } from "./hosting.tsx";
 import { BoardIcon, NewSession, OverviewIcon, OverviewPane, ProjectLine } from "./navigation.tsx";
 import { overview } from "./plugin.ts";
-import { type Room, Work } from "./work.tsx";
+import { PinTarget, type Room, Work } from "./work.tsx";
 import "./overview.css";
 
 const READ = ["info", "makes"] as const;
@@ -84,6 +84,7 @@ function ProjectPage({
 	create: boolean;
 	direct?: BoardId;
 }) {
+	const [pinTarget, setPinTarget] = useState<HTMLSpanElement | null>(null);
 	const selection = useSelection(Sessions, { workspace });
 	const links = useLinks();
 	const load = useAction();
@@ -145,13 +146,18 @@ function ProjectPage({
 				<div className="ro-inner">
 					<div className="ro-head">
 						<h2>{name}</h2>
-						<NewSession workspace={workspace} />
+						<div className="ro-row ro-end ro-head-actions">
+							<span ref={setPinTarget} className="ro-pin-target" />
+							<NewSession workspace={workspace} />
+						</div>
 					</div>
-					{direct ? (
-						<Shared workspace={workspace} id={direct} rooms={rooms} sessions={sessions} />
-					) : (
-						<Dashboard workspace={workspace} create={create} rooms={rooms} sessions={sessions} />
-					)}
+					<PinTarget.Provider value={pinTarget}>
+						{direct ? (
+							<Shared workspace={workspace} id={direct} rooms={rooms} sessions={sessions} />
+						) : (
+							<Dashboard workspace={workspace} create={create} rooms={rooms} sessions={sessions} />
+						)}
+					</PinTarget.Provider>
 				</div>
 			</div>
 		</OverviewPane>

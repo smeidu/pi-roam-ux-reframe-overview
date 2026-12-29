@@ -1,11 +1,22 @@
 import { MyMarks, type PersonId, type SessionId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { ErrorLine, type Held, useAction, useHeld, useLinks, useSelection } from "@earendil-works/pi-roam/v1/web";
+import {
+	createPortal,
+	ErrorLine,
+	type Held,
+	useAction,
+	useHeld,
+	useLinks,
+	useSelection,
+} from "@earendil-works/pi-roam/v1/web";
 import type { SessionStatus } from "@earendil-works/pi-roam/v1/web/sessions";
-import { type ReactNode, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { BriefEditor } from "./brief.tsx";
 import { type Board, type BoardId, BoardRows, type Command, Seen, type Stage } from "./contract.ts";
 import type { Member, Snapshot, Task } from "./model.ts";
 
+// Keep the pin action tied to the selected board’s permissions and revision,
+// even when it appears beside New Session in the project header.
+export const PinTarget = createContext<HTMLSpanElement | null>(null);
 export type Room = { id: SessionId; name: string; status: SessionStatus; reason: string | undefined; href: string };
 export type Change = (command: Command) => Promise<boolean>;
 const stages: Stage[] = ["To do", "In progress", "Done"];
@@ -43,6 +54,7 @@ export function Work({
 	rooms: Room[];
 	sessions: ReactNode;
 }) {
+	const pinTarget = useContext(PinTarget);
 	const action = useAction(held);
 	const links = useLinks();
 	const { write, manage } = held.can;
@@ -137,40 +149,40 @@ export function Work({
 			</div>
 		);
 	}
+	const editDecision = () => {
+		startPin(revision);
+		open("pin");
+	};
 	return (
 		<>
-			<section className="ro-pin">
-				<div className="ro-row">
-					<strong>Pinned decision</strong>
-					{manage && (
-						<button
-							type="button"
-							className="ro-link ro-end"
-							onClick={() => {
-								startPin(revision);
-								open("pin");
-							}}
-						>
-							{decision ? "Edit" : "Pin decision"}
-						</button>
-					)}
-				</div>
-				{decision ? (
-					<>
-						<p className="ro-text">{decision.text}</p>
-						<small>
-							{decision.by.name} · {time(decision.at)}{" "}
-							{source ? (
-								<a href={source.href}>View source →</a>
-							) : decision.source ? (
-								" · Source unavailable or not loaded"
-							) : null}
-						</small>
-					</>
-				) : (
-					<p>No decision pinned.</p>
-				)}
-			</section>
+			{decision ? (
+				<section className="ro-pin">
+					<div className="ro-row">
+						<strong>Pinned decision</strong>
+						{manage && (
+							<button type="button" className="ro-link ro-end" onClick={editDecision}>
+								Edit
+							</button>
+						)}
+					</div>
+					<p className="ro-text">{decision.text}</p>
+					<small>
+						{decision.by.name} · {time(decision.at)}{" "}
+						{source ? (
+							<a href={source.href}>View source →</a>
+						) : decision.source ? (
+							" · Source unavailable or not loaded"
+						) : null}
+					</small>
+				</section>
+			) : manage && pinTarget ? (
+				createPortal(
+					<button type="button" className="ro-link" data-ro-pin="" onClick={editDecision}>
+						Pin decision
+					</button>,
+					pinTarget,
+				)
+			) : null}
 			{pending.map((t) => (
 				<section className="ro-brief" data-state={t.brief?.answer?.kind} key={t.id}>
 					<div className="ro-row">
