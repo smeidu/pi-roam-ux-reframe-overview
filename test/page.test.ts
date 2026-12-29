@@ -3,19 +3,20 @@ import { join } from "node:path";
 import { it } from "node:test";
 import { BACKGROUND_CONTEXT as ctx, sessionOf, withTicks } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
+import { DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	DESKTOP,
 	ids,
 	openPage,
-	owner,
 	PHONE,
+	person,
 	pluginFacet,
 	TEST_MODEL_PROVIDER,
 	testModelProvider,
 	thingsStore,
 } from "@earendil-works/pi-roam/v1/testing";
-import { Board, OverviewView } from "../contract.ts";
+import { Board } from "../contract.ts";
 import { fixture } from "./fixture.ts";
 
 it("opens a real project in an isolated Pi, persists a board and offers only its own sessions", async (t) => {
@@ -29,7 +30,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 				...(process.env.REFRAME_COMPANION ? [process.env.REFRAME_COMPANION] : []),
 			],
 			viewport: DESKTOP,
-			as: owner,
+			as: async (server, c) => person(server, { name: "Editor", in: [(await thingsStore(server.host, c)).pi] }, c),
 			colorScheme: "light",
 		},
 		ctx,
@@ -56,9 +57,46 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 			{ workspace: store.pi, kind: SessionWorkspace.name, name: "Outside the project", input, by },
 			ctx,
 		);
-		await page.open(`/w/${store.pi}/${project}?app=pi.coding.app`);
+		const empty = await store.makeWorkspace(
+			{ workspace: store.pi, kind: Project.name, name: "Research", input: { folder: dir }, by },
+			ctx,
+		);
+		await page.open(`/w/${store.pi}/${project}/${room}?app=pi.coding.app`);
 		const row = `[data-coding-row="${project}"]`;
-		await b.settled(row);
+		const link = `[data-ro-project="${project}"]`;
+		const session = `[data-coding-row="${room}"]`;
+		const start = `[data-coding-start-composer="${project}"]`;
+		const fold = `[data-coding-fold="${project}"]`;
+		await b.settled(`[data-coding-session="${room}"]`);
+		await b.settled(link);
+		await b.click(fold);
+		await b.wait(`!document.querySelector('${link}')`);
+		await b.click(fold);
+		await b.settled(link);
+		await b.click(row);
+		await b.settled("[data-coding-hosted-view] [data-pane-layout] [data-create-board]");
+		await b.settled("[data-coding-sidebar]");
+		await b.click("[data-ro-new-session]");
+		await b.settled(start);
+		await b.click(link);
+		await b.settled("[data-ro-add]");
+		await b.click("[data-ro-add]");
+		const make = `[data-things-add-thing="${project}"] [data-things-make="${SessionWorkspace.name}"]`;
+		await b.settled(make);
+		await b.click(make);
+		await b.settled(start);
+		await b.click(`[data-coding-row="${empty}"]`);
+		await b.settled(`[data-ro-project="${empty}"]`);
+		await b.wait(`document.querySelector('.ro-head h2')?.innerText==='Research'`);
+		await b.settled("[data-create-board]");
+		await b.click("[data-ro-add]");
+		const doc = `[data-things-add-thing="${empty}"] [data-things-make="${DocumentKind.name}"]`;
+		await b.settled(doc);
+		await b.click(doc);
+		await b.settled("[data-coding-hosted-view] [data-markdown-documents-view]");
+		await b.settled(`[data-coding-level="${empty}"] [data-coding-thing]`);
+		await b.click(session);
+		await b.settled(`[data-coding-session="${room}"]`);
 		await b.evaluate(
 			`document.querySelector('${row}').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:80,clientY:180,button:2}))`,
 		);
@@ -66,12 +104,20 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.evaluate(
 			`Array.from(document.querySelectorAll('[role=menuitem]')).find(e=>e.innerText.trim()==='Overview').click()`,
 		);
-		await b.wait(`location.search.includes('${OverviewView}')`);
+		await b.settled("[data-coding-sidebar]");
 		await b.settled("[data-create-board]");
 		assert.match(await b.text(".ro-sessions"), /Editing/);
 		assert.doesNotMatch(await b.text(".ro-sessions"), /Outside/);
 		await b.click("[data-create-board]");
 		await b.settled("[data-new-task]");
+		await b.settled(link);
+		await b.wait(`document.querySelector('[data-coding-level="${project}"] [data-ro-board]')`);
+		assert.equal(
+			(await b.evaluate<string>(`document.querySelector('[data-coding-level="${project}"]').innerText`)).match(
+				/Overview/g,
+			)?.length,
+			1,
+		);
 		await b.click("[data-new-task]");
 		await b.settled("input[name=title]");
 		await b.type("input[name=title]", "Proofread the introduction");
@@ -88,6 +134,17 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "desktop.png"));
 		await b.size(PHONE);
 		await b.settled(".ro-pin");
+		await b.click("[data-coding-rail-open]");
+		await b.settled(`[data-coding-drawer] ${link}`);
+		await b.click(`[data-coding-drawer] ${session}`);
+		await b.settled(`[data-coding-session="${room}"]`);
+		await b.click("[data-coding-rail-open]");
+		await b.settled(`[data-coding-drawer] ${link}`);
+		await b.click(`[data-coding-drawer] ${link}`);
+		await b.settled(".ro-pin");
+		await b.wait(
+			`!document.querySelector('[data-coding-drawer]') && !document.querySelector('[data-coding-drawer-kept]')?.getAnimations().length`,
+		);
 		assert(
 			await b.evaluate(
 				'document.querySelector(".ro-overview").scrollWidth <= document.querySelector(".ro-overview").clientWidth',
@@ -141,6 +198,12 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		);
 		await b.settled(".ro-log .ro-end");
 		assert.match(await b.text(".ro-log"), /Since you left/);
+		// Even a second project without a board has its own link, alongside the project with a board.
+		const foldEmpty = `[data-coding-fold="${empty}"]`;
+		if (await b.evaluate(`document.querySelector('${foldEmpty}')?.getAttribute('aria-expanded')==='false'`))
+			await b.evaluate(`document.querySelector('${foldEmpty}').click()`);
+		await b.settled(`[data-ro-project="${empty}"]`);
+		await b.settled(`${link}[aria-current=page]`);
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "review.png"));
 		await b.click(".ro-log .ro-end");
 		await b.wait('!document.querySelector(".ro-log .ro-end")');
@@ -152,6 +215,58 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.click(".ro-detail > button");
 		await b.wait(`document.querySelector('[data-stage="To do"] .ro-task')?.innerText.includes('Draft saved')`);
 		assert.match(await b.text(".ro-pin"), /Hold publication/);
+		const other = await store.make(
+			{ workspace: project, kind: Board.name, name: "Research tasks", input: {}, by },
+			ctx,
+		);
+		await b.settled(`[data-coding-thing="${other}"]`);
+		await b.click(`[data-coding-thing="${other}"]`);
+		await b.wait(`document.querySelector('.ro-head h2')?.innerText==='Overview board'`);
+		await b.settled("[data-ro-settings]");
+		await b.click("[data-ro-settings]");
+		await b.settled("[data-things-settings=thing]");
+		await b.click(link);
+		await b.settled("[data-ro-new-session]");
+		await b.click("[data-ro-new-session]");
+		await b.settled(`${start} [contenteditable=true]`);
+		await b.type(`${start} [contenteditable=true]`, "Check the field guide.");
+		await b.enter();
+		await b.wait(
+			`document.querySelector('[data-coding-session]') && document.querySelector('[data-coding-session]').dataset.codingSession!=='${room}' && location.pathname.includes('${project}/')`,
+		);
+		assert.deepEqual(b.errors, []);
+	} finally {
+		await page.close(ctx);
+	}
+});
+
+it("shows an empty project to a viewer without offering creation", async (t) => {
+	const { source, dir } = await fixture(t);
+	const page = await openPage(
+		{
+			plugins: [source, ...(process.env.REFRAME_COMPANION ? [process.env.REFRAME_COMPANION] : [])],
+			viewport: DESKTOP,
+			colorScheme: "dark",
+			as: async (server, c) =>
+				person(server, { name: "Reviewer", role: "viewer", in: [(await thingsStore(server.host, c)).pi] }, c),
+		},
+		ctx,
+	);
+	const { browser: b, server } = page;
+	try {
+		const store = await thingsStore(server.host, ctx);
+		const by = { kind: "plugin" as const, plugin: ids.plugin("test.maker") };
+		const project = await store.makeWorkspace(
+			{ workspace: store.pi, kind: Project.name, name: "Archive research", input: { folder: dir }, by },
+			ctx,
+		);
+		await page.open(`/w/${store.pi}/${project}?app=pi.coding.app`);
+		await b.settled(`[data-ro-project="${project}"]`);
+		await b.wait(`document.querySelector('.ro-empty')?.innerText.includes('No board available')`);
+		assert.equal(
+			await b.evaluate(`!!document.querySelector('[data-ro-new-session],[data-ro-add],[data-create-board]')`),
+			false,
+		);
 		assert.deepEqual(b.errors, []);
 	} finally {
 		await page.close(ctx);

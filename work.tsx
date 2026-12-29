@@ -1,5 +1,5 @@
 import { MyMarks, type PersonId, type SessionId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { ErrorLine, type Held, useAction, useHeld, useSelection } from "@earendil-works/pi-roam/v1/web";
+import { ErrorLine, type Held, useAction, useHeld, useLinks, useSelection } from "@earendil-works/pi-roam/v1/web";
 import type { SessionStatus } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ReactNode, useState } from "react";
 import { BriefEditor } from "./brief.tsx";
@@ -44,6 +44,7 @@ export function Work({
 	sessions: ReactNode;
 }) {
 	const action = useAction(held);
+	const links = useLinks();
 	const { write, manage } = held.can;
 	const board: Snapshot = JSON.parse(held.data.snapshot);
 	const { tasks, revision, decision, members } = board;
@@ -295,16 +296,25 @@ export function Work({
 						);
 					})}
 				</div>
-				{write && (
-					<button
-						type="button"
-						className="ro-link"
-						disabled={action.pending}
-						onClick={() => change({ op: joined ? "leave" : "join" })}
+				<div className="ro-row">
+					{write && (
+						<button
+							type="button"
+							className="ro-link"
+							disabled={action.pending}
+							onClick={() => change({ op: joined ? "leave" : "join" })}
+						>
+							{joined ? "Leave handover list" : "Make me available for handovers"}
+						</button>
+					)}
+					<a
+						className="ro-end"
+						data-ro-settings=""
+						href={links.href({ kind: "thing", workspace, thing: id }, { kind: "settings" })}
 					>
-						{joined ? "Leave handover list" : "Make me available for handovers"}
-					</button>
-				)}
+						Board settings
+					</a>
+				</div>
 			</section>
 		</>
 	);

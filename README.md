@@ -1,6 +1,6 @@
 # Reframe · Overview
 
-A project view for [Pi Roam](https://docs.earendil.com/pi/latest/roam). See the current decision, pick up a session, and review work from Pi without treating a draft as a finished task.
+A project home for [Pi Roam](https://docs.earendil.com/pi/latest/roam). See the current decision, pick up a session, and review work from Pi without treating a draft as a finished task.
 
 Part of the **[Reframe plugin collection](https://github.com/search?q=user%3Asmeidu+topic%3Api-roam-reframe&type=repositories)**. Overview installs independently of the appearance and usage plugin. It uses Pi Roam’s own interface fonts, theme colors and project menu. No theme switch required.
 
@@ -13,17 +13,20 @@ Part of the **[Reframe plugin collection](https://github.com/search?q=user%3Asme
 In **Plugins → Add plugin**, enter this Git source, review it and apply the change:
 
 ```text
-git:github.com/smeidu/pi-roam-reframe-overview@v0.1.0
+git:github.com/smeidu/pi-roam-reframe-overview@v0.2.0
 ```
 
-A Pi owner installs plugins. This source pins the release. Tested with Pi Roam **1.12.0** and the built-in Coding, Sessions and Agent harness plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
+A Pi owner installs plugins. This source pins the release. Tested with Pi Roam **1.12.0** and the built-in Coding, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
+
+Already using v0.1.0? Use the new Git tag above. Your existing boards stay in their projects. No board migration or change to shared project settings is needed.
 
 ## Use it
 
-1. In Coding, open the **⋯** menu beside a project and choose **Overview**. The project still opens normally when you click its name. You can already follow visible sessions and their live status. Only direct sessions of the current project are listed.
-2. Choose **Create shared board**. This creates a Pi Roam thing in that project. An editor can pin a decision, optionally linking its source. Source links don’t grant anyone session access.
-3. **Add task** creates work you own. Include notes and a due date. Use the board, the checklist, or open a task to change its stage. **Mine only** includes incoming offers. To receive a task, choose **Make me available for handovers** first. The current owner stays responsible until you accept.
-4. **Since you left** shows recent board changes by other people and Pi. **Mark all seen** updates your personal board mark, not other readers’ marks or any session’s unread status. Open **All activity** for the last 40 board changes.
+1. In Coding, click a project name, choose **Overview** under the expanded project, or use **⋯ → Overview**. All three open the project pane, keeping the sidebar on desktop and the drawer on phones. A project with no board still has Overview. The folder icon folds and unfolds the tree.
+2. **New Session** opens the composer in that project. **+** opens Pi Roam’s New menu for the same project. Both follow your permissions. You can already follow the project’s visible sessions and their live status.
+3. Choose **Create shared board** when you want to share work. The default board is part of the same Overview row. Use **Board settings** for sharing and management. Separately named boards keep their own links. An editor can pin a decision, optionally linking its source. Source links don’t grant anyone session access.
+4. **Add task** creates work you own. Include notes and a due date. Use the board, the checklist, or open a task to change its stage. **Mine only** includes incoming offers. To receive a task, choose **Make me available for handovers** first. The current owner stays responsible until you accept.
+5. **Since you left** shows recent board changes by other people and Pi. **Mark all seen** updates your personal board mark, not other readers’ marks or any session’s unread status. Open **All activity** for the last 40 board changes.
 
 ## Ask Pi
 
@@ -50,6 +53,8 @@ npm run check
 npm test
 ```
 
-The tests use disposable Pi Roam instances, an isolated browser and a simulated model. They exercise the real project menu, board storage, access checks, handovers, agent tool and review flow. Set `OVERVIEW_SHOTS` to a directory to save test screenshots. `REFRAME_COMPANION` optionally names a trusted local Reframe plugin folder for a compatibility run.
+**Coding integration.** The plugin replaces the `HostedView` component token to show Overview instead of Coding’s default project composer. It uses the host’s view order for other targets. Another plugin replacing that token or the project’s `CodingRailRows` entry can conflict. Pi Roam 1.12 has no child-row slot, so the project line mounts a link into its own expanded Coding list. A custom rail with different markup may omit the shortcut. No project data is created by navigation.
+
+The tests use disposable Pi Roam instances, an isolated browser and a simulated model. They exercise project navigation, the phone drawer, session and document creation, board storage, access checks, handovers, agent tool and review flow. Set `OVERVIEW_SHOTS` to a directory to save test screenshots. `REFRAME_COMPANION` optionally names a trusted local Reframe plugin folder for a compatibility run.
 
 Independent community plugin by [smeidu](https://github.com/smeidu).

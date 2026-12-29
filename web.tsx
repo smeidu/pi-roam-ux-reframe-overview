@@ -1,8 +1,10 @@
 import { defineFacet, idOf, mayMake, sessionOf, Translations, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { CodingApp, Project } from "@earendil-works/pi-roam/v1/coding";
+import { Project } from "@earendil-works/pi-roam/v1/coding";
 import {
-	DraftIcon,
+	Components,
+	componentOf,
 	ErrorLine,
+	HostedView,
 	type ThingViewProps,
 	thingPage,
 	useAction,
@@ -15,10 +17,12 @@ import {
 	type WorkspaceViewProps,
 	workspaceView,
 } from "@earendil-works/pi-roam/v1/web";
-import { CodingRailActions } from "@earendil-works/pi-roam/v1/web/coding";
+import { CodingRailActions, CodingRailRows } from "@earendil-works/pi-roam/v1/web/coding";
 import { markOf, reasonOf, SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useState } from "react";
 import { Board, type BoardId, BoardView, messages, OverviewView, Sessions } from "./contract.ts";
+import { ProjectHost, projectHome } from "./hosting.tsx";
+import { BoardIcon, CreateControls, OverviewIcon, OverviewPane, ProjectLine } from "./navigation.tsx";
 import { overview } from "./plugin.ts";
 import { type Room, Work } from "./work.tsx";
 import "./overview.css";
@@ -27,6 +31,11 @@ const READ = ["info", "makes"] as const;
 const SNAPSHOT = ["snapshot"] as const;
 export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
+	self.contribute(Components, [componentOf(HostedView, ProjectHost, { replaces: true })]);
+	self.contribute(CodingRailRows, [
+		{ kind: Project.name, line: ProjectLine },
+		{ kind: Board.name, icon: BoardIcon },
+	]);
 	workspaceView(self, {
 		id: OverviewView,
 		title: messages.message("title"),
@@ -39,32 +48,31 @@ export default defineFacet((_host, self) => {
 			id: overview.id("open"),
 			title: messages.message("title"),
 			order: 70,
-			icon: DraftIcon,
+			icon: OverviewIcon,
 			appliesTo: (row) =>
 				row.kind === "workspace" && row.workspaceKind === Project.name && row.presence.kind === "present",
-			run: async (row, _ctx, links) =>
-				links.open({ kind: "workspace", workspace: row.workspace }, { kind: "view", view: OverviewView }),
+			run: async (row, _ctx, links) => links.open({ kind: "workspace", workspace: row.workspace }, projectHome),
 		},
 	]);
 	thingPage(self, Board, {
 		title: messages.message("board"),
-		icon: DraftIcon,
-		views: [
-			{ id: BoardView, title: messages.message("title"), area: "main", component: DirectBoard, read: SNAPSHOT },
-		],
+		icon: OverviewIcon,
+		views: [{ id: BoardView, title: messages.message("title"), area: "main", component: DirectBoard }],
 	});
 });
 function Overview({ workspace, held }: WorkspaceViewProps<typeof READ>) {
 	return (
-		<ProjectPage
-			key={workspace}
-			workspace={workspace}
-			name={held.data.info.name}
-			create={mayMake(held.data.makes, Board)}
-		/>
+		<OverviewPane>
+			<ProjectPage
+				key={workspace}
+				workspace={workspace}
+				name={held.data.info.name}
+				create={mayMake(held.data.makes, Board)}
+			/>
+		</OverviewPane>
 	);
 }
-function DirectBoard({ workspace, thing }: ThingViewProps<typeof Board, typeof SNAPSHOT>) {
+function DirectBoard({ workspace, thing }: ThingViewProps<typeof Board>) {
 	return <ProjectPage key={thing} workspace={workspace} name="Overview board" direct={thing} create={false} />;
 }
 function ProjectPage({
@@ -141,14 +149,7 @@ function ProjectPage({
 						<small>Reframe / Overview</small>
 						<h2>{name}</h2>
 					</div>
-					<div className="ro-row">
-						{!direct && (
-							<a href={links.href({ kind: "workspace", workspace }, { kind: "app", app: CodingApp })}>
-								← Project
-							</a>
-						)}
-						{rooms[0] && <a href={rooms[0].href}>Open latest session →</a>}
-					</div>
+					<CreateControls workspace={workspace} />
 				</div>
 				{direct ? (
 					<Shared workspace={workspace} id={direct} rooms={rooms} sessions={sessions} />

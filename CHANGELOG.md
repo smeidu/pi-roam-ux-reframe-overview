@@ -1,3 +1,10 @@
+## [0.2.0]
+
+- Open Overview in a Coding pane from the project name, the sidebar or the project’s ⋯ menu. The sidebar stays available.
+- Every expanded project has an Overview shortcut with a four-panel dashboard icon, even before a shared board exists. Creating a board doesn’t add a duplicate shortcut.
+- Start a **New Session** or use **+** to create other items in the project. The controls follow your permissions.
+- Open **Board settings** from Overview. Existing boards need no migration.
+
 ## [0.1.0]
 
 First release. Open Overview from a Coding project menu. Follow sessions, pin a decision, share tasks, offer handovers and review Pi drafts.

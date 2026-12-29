@@ -1,6 +1,6 @@
 {
 	"name": "pi-roam-reframe-overview",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "A Pi Roam project view with live sessions, pinned decisions, shared tasks and human review of Pi drafts.",
 	"keywords": [
 		"pi-roam-plugin"

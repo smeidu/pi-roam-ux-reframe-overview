@@ -375,3 +375,58 @@
 	justify-content: space-between;
 	flex-wrap: wrap;
 }
+.ro-window {
+	flex: 1;
+	min-height: 0;
+	min-width: 0;
+}
+.ro-overview [data-ro-add] {
+	display: grid;
+	place-items: center;
+	aspect-ratio: 1;
+	padding: 0.35rem;
+}
+.ro-create {
+	gap: 0.375rem;
+}
+.ro-nav {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-control-gap-large);
+	min-block-size: var(--semantic-dimension-size-medium);
+	padding-inline-start: calc(var(--rail-row-start) + var(--rail-depth, 0) * var(--rail-step, 0px));
+	border-radius: var(--semantic-dimension-radius-small);
+	color: var(--semantic-color-text-secondary);
+	text-decoration: none;
+	font: var(--semantic-typography-ui-secondary);
+}
+.ro-nav svg {
+	color: var(--semantic-color-icon-secondary);
+	width: var(--semantic-dimension-size-icon);
+	height: var(--semantic-dimension-size-icon);
+}
+.ro-nav:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+@media (width < 48rem) {
+	.ro-nav {
+		min-block-size: var(--semantic-dimension-size-large);
+	}
+}
+/* A default board is already available in Overview. Keep every other named thing and non-project listing intact. */
+[data-ro-slot]:has(.ro-nav) ~ [data-coding-item]:has(> div > * > [data-ro-board]) {
+	display: none;
+}
+[data-coding-level]:has(> ul > [data-ro-slot]) > [data-coding-empty-note] {
+	display: none;
+}
+.ro-nav[aria-current] {
+	font-weight: var(--semantic-font-weight-ui-selected);
+	color: var(--semantic-color-text-primary);
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+/* The parent is also a link to this page. Highlight only the more specific row when expanded. */
+[data-coding-item]:has(> div > [data-coding-level] > ul > [data-ro-slot] > .ro-nav[aria-current])
+	> div:has(> [data-coding-row]):not(:hover) {
+	background: transparent;
+}
