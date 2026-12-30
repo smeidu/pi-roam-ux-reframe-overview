@@ -6,9 +6,18 @@ A project home for [Pi Roam](https://docs.earendil.com/pi/latest/roam). See the 
 
 Part of the **[UX-reframe plugin collection](https://github.com/search?q=user%3Asmeidu+topic%3Api-roam-ux-reframe&type=repositories)**. Overview works on its own or alongside [UX-reframe · UI Themes](https://github.com/smeidu/pi-roam-ux-reframe-themes). It uses Pi Roam’s own interface fonts, theme colors and project menu. No theme switch required.
 
-![Overview showing a pinned decision, a draft ready for review, personal activity and a shared board](docs/overview.png)
+[![The desktop board with a pinned decision and a draft needing review, alongside the phone view with a ticket ready to assign.](docs/board-and-phone.webp)](docs/board-and-phone.webp?raw=true)
 
-*An isolated Pi Roam test project with fictional content. New boards start empty.* [See the same board in smeidu’s choice.](docs/overview-ember.webp)
+*Sample projects on desktop and phone. New boards start empty.* [Full desktop view](docs/overview.png) · [Phone](docs/phone.png) · [smeidu’s choice](docs/overview-ember.webp)
+
+<details>
+<summary>Using the UX-reframe Stack? See the earlier Overview 0.2.2 layout.</summary>
+
+[![Island field guide in the stack version, with a pinned decision, draft and recent activity above the project board.][overview]][overview]
+
+[overview]: https://raw.githubusercontent.com/smeidu/pi-roam-ux-reframe-stack/c62032456bce1213c1f6ce51eeaa658cdb04d316/docs/screenshots/overview.webp
+
+</details>
 
 ## Install
 
