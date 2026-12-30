@@ -1,3 +1,10 @@
+## [0.6.0]
+
+- **Pin item** puts mini apps, Markdown documents, canvases and project files above the board. Choose an item from the project or one of its sessions, or pick a project file and confirm its relative path.
+- Editors can manage up to 12 shared shortcuts with **Edit pins**. Unpinning leaves the original in place. The pinned decision stays separate.
+- Pins use each reader’s Pi Roam access. Board readers can see relative file paths, but pins don’t copy content or grant access.
+- The desktop, phone and Ember screenshots show two working mini apps, trail notes and a CSV file from a sample project.
+
 ## [0.5.3]
 
 - Centered the assignment chevron and gave it the same visual inset as the label. The entire native dropdown remains clickable, including the chevron.

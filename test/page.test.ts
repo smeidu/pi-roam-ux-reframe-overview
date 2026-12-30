@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { it } from "node:test";
 import { BACKGROUND_CONTEXT as ctx, sessionOf, withTicks } from "@earendil-works/pi-roam/v1";
+import { BoardKind } from "@earendil-works/pi-roam/v1/canvas";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
+import { WidgetKind } from "@earendil-works/pi-roam/v1/html-widgets";
 import { DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -177,6 +180,144 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		assert.equal(await b.text(".ro-pin button"), "Edit");
 		assert.equal(await b.evaluate(`!!document.querySelector('[data-ro-pin]')`), false);
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "desktop.png"));
+		// Real project widget, session document and file. Only disposable examples appear in screenshots.
+		const widget = await store.make(
+			{
+				workspace: project,
+				kind: WidgetKind.name,
+				name: "Hiking time",
+				input: {
+					html: `<!doctype html><meta name="viewport" content="width=device-width"><style>body{font:18px system-ui;margin:2em}input{display:block;width:100%;margin:1em 0}output{font-size:2em;color:#20687a}</style><h2>Hiking time</h2><label>Distance in kilometres<input type="range" min="1" max="20" value="6" oninput="this.nextElementSibling.value=this.value+' km · '+this.value*15+' min'"><output>6 km · 90 min</output></label><p>Walking pace: 4 km/h</p>`,
+				},
+				by,
+			},
+			ctx,
+		);
+		const checklist = await store.make(
+			{
+				workspace: room,
+				kind: WidgetKind.name,
+				name: "Pack list",
+				input: {
+					html: `<!doctype html><meta name="viewport" content="width=device-width"><style>body{font:18px system-ui;margin:2em}label{display:block;margin:1em 0}</style><h2>Day hike</h2><label><input type="checkbox"> Water</label><label><input type="checkbox"> Trail map</label><label><input type="checkbox"> First aid kit</label>`,
+				},
+				by,
+			},
+			ctx,
+		);
+		const notes = await store.make(
+			{
+				workspace: room,
+				kind: DocumentKind.name,
+				name: "Trail notes",
+				input: { markdown: "# Trail notes\n\nCheck the river crossing before publication." },
+				by,
+			},
+			ctx,
+		);
+		await writeFile(join(dir, "waypoints.csv"), "Point,Distance (km)\nNorth pier,0\nLookout,3.5\n");
+		const editPins = "[data-ro-pin-item]";
+		await b.settled(editPins);
+		await b.click(editPins);
+		await b.settled(`[data-ro-choice="${widget}"]`);
+		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "chooser.png"));
+		assert.equal(await b.evaluate(`!!document.querySelector('[data-ro-choice="${notes}"]')`), false);
+		await b.click(`[data-ro-choice="${widget}"]`);
+		await b.wait(`document.querySelector('.ro-pins')?.innerText.includes('Hiking time')`);
+		const chooseSession = async () => {
+			await b.click(editPins);
+			await b.settled(".ro-choose select");
+			await b.evaluate(
+				`(()=>{const s=document.querySelector('.ro-choose select');s.value='${room}';s.dispatchEvent(new Event('change',{bubbles:true}))})()`,
+			);
+		};
+		await chooseSession();
+		await b.settled(`[data-ro-choice="${checklist}"]`);
+		await b.click(`[data-ro-choice="${checklist}"]`);
+		await b.wait(`document.querySelector('.ro-pins')?.innerText.includes('Pack list')`);
+		await chooseSession();
+		await b.settled(`[data-ro-choice="${notes}"]`);
+		await b.click(`[data-ro-choice="${notes}"]`);
+		await b.wait(`document.querySelector('.ro-pins')?.innerText.includes('Trail notes')`);
+		await b.click(editPins);
+		await b.settled(".ro-browse");
+		await b.click(".ro-browse");
+		const csv = '[data-files-entry="waypoints.csv"]';
+		await b.settled(csv);
+		await b.click(csv);
+		await b.settled("[data-ro-pin-file]");
+		await b.click("[data-ro-pin-file]");
+		await b.wait(`document.querySelector('.ro-pins')?.innerText.includes('waypoints.csv')`);
+		await b.reload();
+		await b.wait(`document.querySelectorAll('.ro-pins a').length===4`);
+		await b.settled(".ro-pins a");
+		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "pinned.png"));
+		const returnToBoard = async () => {
+			await page.open(`/w/${store.pi}/${project}?app=pi.coding.app`);
+			await b.wait(`document.querySelectorAll('.ro-pins a').length===4`);
+		};
+		const pinnedId = await b.evaluate<BoardId>(`document.querySelector('[data-ro-work]').dataset.roWork`);
+		const outsider = await store.make(
+			{ workspace: empty, kind: DocumentKind.name, name: "Other project", input: {}, by },
+			ctx,
+		);
+		await server.host.root(
+			async (c) => {
+				const ref = withTicks(await c.get(Board.contract, { workspace: project, thing: pinnedId }), "write");
+				assert(ref);
+				const { pins, revision } = JSON.parse(ref.snapshot.value) as Snapshot;
+				assert.equal(pins?.length, 4);
+				assert.deepEqual(pins?.at(-1), { kind: "file", path: "waypoints.csv" });
+				assert(!ref.snapshot.value.includes(dir));
+				assert(!ref.snapshot.value.includes("Pack list"));
+				for (const path of ["../other.txt", "/etc/passwd", "sub/../../example", "no-such-file.csv"])
+					await assert.rejects(
+						ref.change({ revision, command: { op: "pinItem", pin: { kind: "file", path } } }, c),
+					);
+				await assert.rejects(
+					ref.change({ revision, command: { op: "pinItem", pin: { kind: "thing", thing: outsider } } }, c),
+				);
+				await assert.rejects(
+					ref.change(
+						{
+							revision,
+							command: { op: "pinItem", pin: { kind: "thing", thing: outsider, session: sessionOf(empty) } },
+						},
+						c,
+					),
+				);
+				await assert.rejects(
+					ref.change({ revision, command: { op: "pinItem", pin: { kind: "thing", thing: widget } } }, c),
+				);
+			},
+			ctx,
+			{ principal: page.as },
+		);
+		const participant = await person(server, { name: "Writer", role: "participant", in: [store.pi] }, ctx);
+		await server.host.root(
+			async (c) => {
+				const ref = withTicks(await c.get(Board.contract, { workspace: project, thing: pinnedId }), "write");
+				assert(ref);
+				const { revision } = JSON.parse(ref.snapshot.value) as Snapshot;
+				for (const op of ["pinItem", "unpinItem"] as const)
+					await assert.rejects(
+						ref.change({ revision, command: { op, pin: { kind: "thing", thing: widget } } }, c),
+					);
+			},
+			ctx,
+			{ principal: participant },
+		);
+		await b.click('.ro-pins [title="Hiking time"]');
+		await b.settled("[data-html-widgets-frame]");
+		await returnToBoard();
+		await b.click('.ro-pins [title="Trail notes"]');
+		await b.settled("[data-markdown-documents-view]");
+		await returnToBoard();
+		await b.click(".ro-pins [data-pin=file] a");
+		await b.wait(
+			`document.querySelector('[data-files-file]')?.dataset.filesFile.endsWith('/waypoints.csv')&&document.querySelector('[data-files-status=shown]')`,
+		);
+		await returnToBoard();
 		await b.size(PHONE);
 		await b.settled(".ro-pin");
 		await b.click("[data-coding-rail-open]");
@@ -285,7 +426,15 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.click(".ro-session-fold summary");
 		await b.settled(".ro-session-fold a");
 		await b.click(".ro-session-fold summary");
-		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "board.png"));
+		if (process.env.OVERVIEW_SHOTS) {
+			await b.screenshot(join(process.env.OVERVIEW_SHOTS, "board.png"));
+			await b.size(PHONE);
+			await b.settled("[data-pane-chip=overview]");
+			await b.settled(".ro-pins a");
+			await b.screenshot(join(process.env.OVERVIEW_SHOTS, "board-phone.png"));
+			await b.size({ ...DESKTOP, height: 1080 });
+			await b.settled("[data-pane-tab=overview]");
+		}
 		if (process.env.REFRAME_COMPANION) {
 			const path = `/w/${store.pi}/${project}?app=pi.coding.app`;
 			await page.open(`${path}&modal=pi.chrome.me/preferences`);
@@ -296,6 +445,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 			await b.wait('document.documentElement.dataset.rfTheme === "smeidu"');
 			await page.open(path);
 			await b.settled(".ro-board .ro-task button");
+			await b.wait(`document.querySelectorAll(".ro-pins a").length===4`);
 			const palette = await b.evaluate(`(() => {
 				const bg = sel => getComputedStyle(document.querySelector(sel)).backgroundColor;
 				return [bg("[data-coding-sidebar]"), bg(".ro-capture"), bg(".ro-capture textarea"), bg(".ro-board .ro-task button")];
@@ -345,6 +495,14 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.wait(`document.querySelector('[data-stage="Done"]').innerText.includes('Proofread')`);
 		assert.equal(await b.evaluate(`document.querySelector('[data-new-task]').value`), "Unfinished title");
 		assert.match(await b.text(".ro-pin"), /Hold publication/);
+		await b.click(editPins);
+		await b.settled(".ro-unpin");
+		await b.click(".ro-unpin");
+		await b.wait(`document.querySelectorAll('.ro-pins a').length===3`);
+		await b.settled(`[data-ro-choice="${widget}"]`);
+		assert.equal(await b.evaluate(`document.querySelector('[data-ro-choice="${widget}"]').disabled`), false);
+		await b.click(editPins);
+		assert.equal(await b.evaluate(`document.querySelector('[data-new-task]').value`), "Unfinished title");
 		await b.click(".ro-pin button");
 		await b.settled("textarea[name=text]");
 		await b.evaluate(`document.querySelector('textarea[name=text]').value=''`);
@@ -419,16 +577,42 @@ it("shows an empty project to a viewer without offering creation", async (t) => 
 		);
 		const thing = await store.make({ workspace: project, kind: Board.name, name: "Overview", input: {}, by }, ctx);
 		await b.settled(".ro-work");
+		assert.equal(await b.evaluate(`!!document.querySelector('[data-ro-pin-item]')`), false);
 		const editor = await person(server, { name: "Author", in: [store.pi] }, ctx);
+		const doc = await store.make(
+			{ workspace: project, kind: DocumentKind.name, name: "Public manual", input: {}, by },
+			ctx,
+		);
 		await server.host.root(
 			async (c) => {
 				const ref = withTicks(await c.get(Board.contract, { workspace: project, thing }), "write");
 				assert(ref);
 				await ref.change({ revision: 0, command: { op: "add", title: "Review", note: "", due: "" } }, c);
+				await ref.change({ revision: 1, command: { op: "pinItem", pin: { kind: "thing", thing: doc } } }, c);
 			},
 			ctx,
 			{ principal: editor },
 		);
+		await b.settled('.ro-pins a[title="Public manual"]');
+		await store.rename({ thing: doc, name: "Updated manual" }, ctx);
+		await b.settled('.ro-pins a[title="Updated manual"]');
+		assert(page.as.kind === "person");
+		await store.setRole(
+			{
+				workspace: project,
+				thing: doc,
+				party: { kind: "person", person: page.as.person },
+				role: "none",
+				source: by,
+				by,
+			},
+			ctx,
+		);
+		await b.wait(
+			`document.querySelector('.ro-pins')?.innerText.includes('Item unavailable')&&!document.querySelector('.ro-pins a')`,
+		);
+		assert.doesNotMatch(await b.text(".ro-pins"), /manual/);
+		assert.equal(await b.evaluate(`!!document.querySelector('.ro-unpin,[data-ro-pin-item]')`), false);
 		await b.settled(".ro-task > button");
 		assert.equal(await b.evaluate(`!!document.querySelector('.ro-card-foot select')`), false);
 		await b.click(".ro-task > button");
@@ -852,6 +1036,74 @@ it("accepts a long paragraph on a phone, Return adds a line, and the card label 
 		assert(latest?.brief?.sent);
 		assert.equal(latest.brief.instruction, paragraph);
 		assert.equal(latest.title, opening);
+		assert.deepEqual(b.errors, []);
+	} finally {
+		await page.close(ctx);
+	}
+});
+
+it("pins a canvas and offers an explicit file download without creating a session", async (t) => {
+	const { source, dir } = await fixture(t);
+	const page = await openPage(
+		{
+			plugins: [source, ...(process.env.REFRAME_COMPANION ? [process.env.REFRAME_COMPANION] : [])],
+			viewport: { ...PHONE, width: 320 },
+			as: async (server, c) => person(server, { name: "Editor", in: [(await thingsStore(server.host, c)).pi] }, c),
+		},
+		ctx,
+	);
+	const { server, browser: b } = page;
+	try {
+		const store = await thingsStore(server.host, ctx);
+		const by = { kind: "plugin" as const, plugin: ids.plugin("test.maker") };
+		const project = await store.makeWorkspace(
+			{ workspace: store.pi, kind: Project.name, name: "Trail reference", input: { folder: dir }, by },
+			ctx,
+		);
+		const thing = await store.make({ workspace: project, kind: Board.name, name: "Overview", input: {}, by }, ctx);
+		const map = await store.make(
+			{ workspace: project, kind: BoardKind.name, name: "Route sketch", input: {}, by },
+			ctx,
+		);
+		await writeFile(join(dir, "read me.txt"), "Stay on the trail.");
+		await server.host.root(
+			async (c) => {
+				const ref = withTicks(await c.get(Board.contract, { workspace: project, thing }), "write");
+				assert(ref);
+				await assert.rejects(
+					ref.change({ revision: 0, command: { op: "pinItem", pin: { kind: "thing", thing } } }, c),
+				);
+				await ref.change({ revision: 0, command: { op: "pinItem", pin: { kind: "thing", thing: map } } }, c);
+				const command = { op: "pinItem", pin: { kind: "file", path: "read me.txt" } } as const;
+				await assert.rejects(ref.change({ revision: 0, command }, c));
+				await ref.change({ revision: 1, command }, c);
+			},
+			ctx,
+			{ principal: page.as },
+		);
+		await page.open(`/w/${store.pi}/${project}?app=pi.coding.app`);
+		await b.settled('.ro-pins a[title="Route sketch"]');
+		assert.match(await b.text(".ro-pins"), /Canvas/);
+		const download = '.ro-pins button[title="read me.txt"]:enabled';
+		await b.settled(download);
+		assert.match(await b.text(download), /Download file/);
+		await b.evaluate(
+			`(()=>{const click=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(!this.hasAttribute('download'))return click.call(this);document.body.dataset.download=String(!!this.getAttribute('href'))}})()`,
+		);
+		await b.click(download);
+		await b.wait(`document.body.dataset.download==='true'`);
+		await b.click("[data-ro-pin-item]");
+		await b.settled(".ro-choose");
+		assert.equal(
+			await b.evaluate(
+				`document.querySelector('.ro-overview').scrollWidth<=document.querySelector('.ro-overview').clientWidth`,
+			),
+			true,
+		);
+		await store.remove({ workspace: project, thing: map }, ctx);
+		await b.wait(`document.querySelector('.ro-pins')?.innerText.includes('Item unavailable')`);
+		await b.click(".ro-unpin");
+		await b.wait(`document.querySelectorAll('.ro-shortcut').length===1`);
 		assert.deepEqual(b.errors, []);
 	} finally {
 		await page.close(ctx);

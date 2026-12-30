@@ -12,6 +12,7 @@ import {
 	SessionId,
 	type Static,
 	str,
+	ThingId,
 	union,
 	viewer,
 } from "@earendil-works/pi-roam/v1";
@@ -24,7 +25,7 @@ export const messages = overview.messages({
 		board: "Overview board",
 		read: "Read shared board",
 		write: "Manage tasks",
-		pin: "Manage decisions and recover tasks",
+		pin: "Manage pins, decisions and task recovery",
 		respond: "Return a requested draft or question",
 	},
 });
@@ -63,7 +64,14 @@ const Assignment = union([
 	}),
 ]);
 export type Assignment = Static<typeof Assignment>;
+const Pin = union([
+	obj({ kind: lit("thing"), thing: ThingId, session: opt(SessionId) }),
+	obj({ kind: lit("file"), path: str({ min: 1, max: 2048 }) }),
+]);
+export type Pin = Static<typeof Pin>;
 export const Command = union([
+	obj({ op: lit("pinItem"), pin: Pin }),
+	obj({ op: lit("unpinItem"), pin: Pin }),
 	obj({ op: lit("join") }),
 	obj({ op: lit("leave") }),
 	obj({ op: lit("add"), ...fields, assignment: opt(Assignment) }),
