@@ -2,6 +2,8 @@
 
 A project home for [Pi Roam](https://docs.earendil.com/pi/latest/roam). See the current decision, pick up a session, and review work from Pi without treating a draft as a finished task.
 
+**[Pi Roam Reframed](https://roam-reframed.smeidu.com/)** · [Explore the sample project](https://roam-reframed.smeidu.com/#overview) · [Install](#install)
+
 Part of the **[UX-reframe plugin collection](https://github.com/search?q=user%3Asmeidu+topic%3Api-roam-ux-reframe&type=repositories)**. Overview works on its own or alongside [UX-reframe · UI Themes](https://github.com/smeidu/pi-roam-ux-reframe-themes). It uses Pi Roam’s own interface fonts, theme colors and project menu. No theme switch required.
 
 ![Overview showing a pinned decision, a draft ready for review, personal activity and a shared board](docs/overview.png)
@@ -73,8 +75,14 @@ The tests use disposable Pi Roam instances, an isolated browser and a simulated 
 
 The board-first layout and the separation of task stages from agent activity were inspired by Armin Ronacher’s [Kanbanestrator design](https://github.com/mitsuhiko/pi-kanban-orchestrator/blob/main/docs/DESIGN.md). Overview uses existing project sessions, without requiring Git or starting an agent when a card moves.
 
-Independent community plugin by [smeidu](https://github.com/smeidu).
+## Feedback
+
+What works well for you, and what gets in the way? Send me feedback on [X (@smeidu)](https://x.com/smeidu) or by email at [markus@smeidu.com](mailto:markus@smeidu.com).
+
+— Markus Schmeiduch
 
 ## License
 
-Code and artwork: [MIT](LICENSE).
+UX work: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · Plugin code: [MIT](LICENSE)
+
+CC BY 4.0 covers my UX research and design work on [Pi Roam Reframed](https://roam-reframed.smeidu.com/). The artwork shipped with this plugin is also available under MIT.
