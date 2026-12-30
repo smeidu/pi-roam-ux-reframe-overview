@@ -11,7 +11,7 @@ Part of the **[UX-reframe plugin collection](https://github.com/search?q=user%3A
 *Sample projects on desktop and phone. New boards start empty.* [Full desktop view](docs/overview.png) · [Phone](docs/phone.png) · [smeidu’s choice](docs/overview-ember.webp)
 
 <details>
-<summary>Using the UX-reframe Stack? See the earlier Overview 0.2.2 layout.</summary>
+<summary>Earlier release: Overview 0.2.2 as shipped in UX-reframe Stack 0.3.0.</summary>
 
 [![Island field guide in the stack version, with a pinned decision, draft and recent activity above the project board.][overview]][overview]
 
