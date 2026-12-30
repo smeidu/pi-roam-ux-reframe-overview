@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { cp, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { it } from "node:test";
-import { BACKGROUND_CONTEXT as ctx, sessionOf, withTicks } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as ctx, SelectionList, sessionOf, withTicks } from "@earendil-works/pi-roam/v1";
 import { BoardKind } from "@earendil-works/pi-roam/v1/canvas";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { WidgetKind } from "@earendil-works/pi-roam/v1/html-widgets";
@@ -19,7 +19,7 @@ import {
 	testModelProvider,
 	thingsStore,
 } from "@earendil-works/pi-roam/v1/testing";
-import { Board, type BoardId } from "../contract.ts";
+import { Board, type BoardId, PinnedProjects } from "../contract.ts";
 import type { Snapshot } from "../model.ts";
 import { fixture } from "./fixture.ts";
 
@@ -1104,6 +1104,193 @@ it("pins a canvas and offers an explicit file download without creating a sessio
 		await b.wait(`document.querySelector('.ro-pins')?.innerText.includes('Item unavailable')`);
 		await b.click(".ro-unpin");
 		await b.wait(`document.querySelectorAll('.ro-shortcut').length===1`);
+		assert.deepEqual(b.errors, []);
+	} finally {
+		await page.close(ctx);
+	}
+});
+
+it("pins a personal Overview in the sidebar with and without session pins", async (t) => {
+	const { source, dir } = await fixture(t);
+	const sidebar = process.env.REFRAME_SIDEBAR;
+	if (sidebar)
+		await cp(sidebar, join(dir, "sidebar"), {
+			recursive: true,
+			filter: (f) => !["node_modules", ".git"].includes(basename(f)),
+		});
+	const page = await openPage(
+		{
+			plugins: [
+				source,
+				...(sidebar ? [join(dir, "sidebar")] : []),
+				...(process.env.REFRAME_COMPANION ? [process.env.REFRAME_COMPANION] : []),
+			],
+			viewport: DESKTOP,
+			colorScheme: "light",
+			as: async (server, c) => person(server, { name: "Editor", in: [(await thingsStore(server.host, c)).pi] }, c),
+		},
+		ctx,
+	);
+	const { server, browser: b } = page;
+	const shot = async (name: string) => {
+		if (!process.env.OVERVIEW_SHOTS) return;
+		// Wait for the host to paint the menu and finish its entrance transition.
+		await b.evaluate(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))`);
+		await b.wait(
+			`!document.getAnimations().some(a=>a.playState==='running'&&a.effect?.getTiming().iterations!==Infinity)`,
+		);
+		await b.screenshot(join(process.env.OVERVIEW_SHOTS, `${name}.png`));
+	};
+	try {
+		const store = await thingsStore(server.host, ctx);
+		const by = { kind: "plugin" as const, plugin: ids.plugin("test.maker") };
+		const project = await store.makeWorkspace(
+			{ workspace: store.pi, kind: Project.name, name: "Field guide", input: { folder: dir }, by },
+			ctx,
+		);
+		const room = await store.makeWorkspace(
+			{ workspace: project, kind: SessionWorkspace.name, name: "Trail research", input: {}, by },
+			ctx,
+		);
+		const path = `/w/${store.pi}/${project}/${room}?app=pi.coding.app`;
+		const link = `[data-ro-project="${project}"]`,
+			more = `[data-ro-slot="${project}"] [data-ro-more]`,
+			action = `[data-ro-toggle-pin="${project}"]`,
+			shortcut = `[data-ro-shortcut="${project}"]`,
+			session = `[data-coding-row="${room}"]`,
+			fold = `[data-coding-fold="${project}"]`;
+		if (process.env.REFRAME_COMPANION) {
+			await page.open(`/w/${store.pi}/${project}?app=pi.coding.app&modal=pi.chrome.me/preferences`);
+			await b.settled("[data-reframe-switch]");
+			await b.click("[data-reframe-switch]");
+			await b.settled('[data-rf-option="smeidu"]');
+			await b.click('[data-rf-option="smeidu"]');
+			await b.wait('document.documentElement.dataset.rfTheme === "smeidu"');
+		}
+		await page.open(path);
+		await b.settled(link);
+		await b.click(link);
+		await b.settled("[data-create-board]");
+		await b.evaluate(`document.querySelector('${more}').focus()`);
+		await b.enter();
+		await b.settled(action);
+		assert.match(await b.text(action), /^Pin to sidebar/);
+		await b.escape();
+		await b.wait(`!document.querySelector('${action}')`);
+		await b.click(more);
+		await b.settled(action);
+		await b.settled("[data-ro-sidebar-menu]");
+		await shot("sidebar-menu");
+		await b.click(action);
+		await b.settled(`${shortcut} a`);
+		await b.wait(`!document.querySelector('${action}')`);
+		const heading = sidebar ? "[data-ia-group=pinned]" : ".ro-pinned-label";
+		await b.settled(heading);
+		await shot("sidebar-alone");
+		assert.match(await b.text(shortcut), /Field guide/);
+		const other = await person(server, { name: "Another reader", in: [store.pi] }, ctx);
+		const personalPins = (principal: typeof page.as) =>
+			server.host.root(
+				async (c) => {
+					const selection = await c.get(SelectionList, {
+						workspace: store.pi,
+						screen: "pins",
+						selection: PinnedProjects.name,
+					});
+					const held = await selection.list.watch(c);
+					try {
+						return held.value.rows.map((r) => r.row);
+					} finally {
+						await held.stop();
+					}
+				},
+				ctx,
+				{ principal },
+			);
+		assert.deepEqual(await personalPins(page.as), [project]);
+		assert.deepEqual(await personalPins(other), []);
+		await b.evaluate(
+			`document.querySelector('${link}').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2}))`,
+		);
+		await b.settled(action);
+		assert.match(await b.text(action), /Unpin/);
+		await b.escape();
+		await b.wait(`!document.querySelector('${action}')`);
+		await b.click(session);
+		await b.settled(`[data-coding-session="${room}"]`);
+		await b.click(fold);
+		await b.wait(`!document.querySelector('${link}')`);
+		await b.reload();
+		await b.settled(`${shortcut} a`);
+		await b.click(`${shortcut} a`);
+		await b.settled("[data-create-board]");
+		await b.settled(`${shortcut} a[aria-current=page]`);
+		if (!(await b.evaluate(`!!document.querySelector('${session}')`))) await b.click(fold);
+		await b.settled(session);
+		await b.click(`[data-coding-item]:has(> div > ${session}) [data-coding-more]`);
+		await b.settled('[data-coding-action="pi.coding.pin"]');
+		await b.click('[data-coding-action="pi.coding.pin"]');
+		await b.settled("[data-coding-pinned-item]");
+		await b.wait(`!document.querySelector('[data-coding-action="pi.coding.pin"]')`);
+		await b.wait(`!document.querySelector('[data-coding-menu]')`);
+		await shot("sidebar-both");
+		await b.click(`${shortcut} [data-ro-more]`);
+		await b.settled(action);
+		await b.click(action);
+		await b.wait(`!document.querySelector('${shortcut}')`);
+		await b.settled("[data-coding-pinned-item]");
+		await b.click(more);
+		await b.settled(action);
+		await b.click(action);
+		await b.settled(`${shortcut} a`);
+		await b.wait(`!document.querySelector('${action}')`);
+		if (sidebar) {
+			await b.click(heading);
+			await b.wait(
+				`!document.querySelector('${shortcut}').getClientRects().length&&!document.querySelector('[data-coding-pinned-item]').getClientRects().length`,
+			);
+			await b.click(heading);
+			await b.settled(`${shortcut} a`);
+		}
+		await store.renameWorkspace({ workspace: project, name: "Walking guide" }, ctx);
+		await b.wait(`document.querySelector('${shortcut}')?.innerText.includes('Walking guide')`);
+		await b.size(PHONE);
+		await b.settled("[data-coding-rail-open]");
+		await b.click("[data-coding-rail-open]");
+		await b.settled(`[data-coding-drawer] ${shortcut} a`);
+		await b.settled(`[data-coding-drawer] ${shortcut} [data-ro-more]`);
+		await b.wait(`!document.querySelector("[data-coding-drawer-kept]")?.getAnimations().length`);
+		await shot("drawer");
+		await b.click(`${shortcut} [data-ro-more]`);
+		await b.settled(action);
+		assert.match(await b.text(action), /Unpin/);
+		await shot("sidebar-phone");
+		await b.click(action);
+		await b.wait(`!document.querySelector('${shortcut}')`);
+		await b.settled("[data-coding-pinned-item]");
+		await b.settled(more);
+		await b.click(more);
+		await b.settled(action);
+		await b.click(action);
+		await b.settled(`${shortcut} a`);
+		await b.wait(`!document.querySelector('${action}')`);
+		await b.click(`[data-coding-pinned-item] ${session}`);
+		await b.settled(`[data-coding-session="${room}"]`);
+		await b.click("[data-coding-rail-open]");
+		await b.settled(`[data-coding-drawer] ${shortcut} a`);
+		await b.settled(`[data-coding-drawer] ${shortcut} [data-ro-more]`);
+		await b.wait(`!document.querySelector("[data-coding-drawer-kept]")?.getAnimations().length`);
+		await b.click(`${shortcut} a`);
+		await b.settled("[data-create-board]");
+		await b.wait(`!document.querySelector('[data-coding-drawer]')`);
+		await b.size(DESKTOP);
+		await b.settled(`${shortcut} a`);
+		assert(page.as.kind === "person");
+		await store.setRole(
+			{ workspace: project, party: { kind: "person", person: page.as.person }, role: "none", source: by, by },
+			ctx,
+		);
+		await b.wait(`!document.querySelector('${shortcut}')`);
 		assert.deepEqual(b.errors, []);
 	} finally {
 		await page.close(ctx);

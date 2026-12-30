@@ -729,6 +729,78 @@
 	--hosted-gutter: 0px;
 	overflow: hidden;
 }
+/* Keep the action beside (never inside) the link, just like Coding's row. */
+.ro-rail-row {
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	padding-inline-end: var(--rail-row-end);
+	border-radius: var(--semantic-dimension-radius-small);
+}
+.ro-rail-row .ro-nav {
+	flex: 1;
+	min-width: 0;
+}
+.ro-nav svg,
+.ro-rail-more {
+	flex: none;
+}
+.ro-nav span {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.ro-nav small {
+	font: var(--semantic-typography-ui-tertiary);
+	color: var(--semantic-color-text-secondary);
+}
+@media (width >= 48rem) {
+	.ro-rail-row .ro-rail-more {
+		margin-inline-end: calc((var(--semantic-dimension-size-icon) - var(--semantic-dimension-size-small)) / 2);
+	}
+}
+@media (width >= 48rem) and (hover: hover) {
+	.ro-rail-row:not(:hover, :has(:focus-visible)) .ro-rail-more:not([aria-expanded="true"]) {
+		opacity: 0;
+	}
+}
+/* The two selections share a single visible Pinned heading, with or without
+   UX-reframe Sidebar. Its existing fold controls both lists. */
+[data-ro-pinned] .ro-favorites {
+	gap: 0;
+	padding-block-end: 0;
+}
+[data-ro-pinned] .ro-pinned-label {
+	display: flex;
+	align-items: center;
+	min-height: var(--semantic-dimension-size-medium);
+	padding-inline: var(--rail-row-start) var(--rail-row-end);
+	color: var(--semantic-color-text-secondary);
+}
+[data-coding-browse]:has([data-ro-pinned]) [data-coding-pinned-label],
+[data-coding-browse]:has([data-ia-group="pinned"]) .ro-pinned-label,
+[data-coding-browse]:has([data-ia-group="pinned"][aria-expanded="false"]) > :has(> [data-ro-pinned]) {
+	display: none;
+}
+[data-coding-browse]:has([data-ro-pinned]):has([data-ia-group="pinned"])
+	> [data-coding-section]:has([data-ia-group="pinned"]) {
+	display: flex;
+}
+[data-coding-browse]:not(:has([data-ia-group])):has([data-ro-pinned])
+	> [data-coding-section]:has(> [data-coding-pinned]) {
+	margin-block-start: calc(-1 * var(--semantic-dimension-space-gap-small));
+}
+[data-coding-browse]:not(:has([data-ia-group], [data-coding-pinned])) [data-ro-pinned] {
+	margin-block-end: calc(var(--rail-group-gap) - var(--semantic-dimension-space-gap-small));
+}
+.ro-show-pins {
+	padding-inline-start: var(--rail-row-start);
+	background: none;
+	border: none;
+	color: var(--semantic-color-text-link);
+	font: var(--semantic-typography-ui-secondary);
+	cursor: pointer;
+}
 .ro-nav {
 	display: flex;
 	align-items: center;
@@ -745,7 +817,7 @@
 	width: var(--semantic-dimension-size-icon);
 	height: var(--semantic-dimension-size-icon);
 }
-.ro-nav:hover {
+.ro-rail-row:hover {
 	background: var(--semantic-color-background-fill-ghost-neutral-hover);
 }
 @media (width < 48rem) {
@@ -760,14 +832,24 @@
 [data-coding-level]:has(> ul > [data-ro-slot]) > [data-coding-empty-note] {
 	display: none;
 }
+.ro-rail-row:has(.ro-nav[aria-current]) {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
 .ro-nav[aria-current] {
 	font-weight: var(--semantic-font-weight-ui-selected);
 	color: var(--semantic-color-text-primary);
-	background: var(--semantic-color-background-fill-ghost-neutral-active);
 }
 /* The parent is also a link to this page. Highlight only the more specific row when expanded. */
-[data-coding-item]:has(> div > [data-coding-level] > ul > [data-ro-slot] > .ro-nav[aria-current])
+[data-coding-item]:has(> div > [data-coding-level] > ul > [data-ro-slot] .ro-nav[aria-current])
 	> div:has(> [data-coding-row]):not(:hover) {
+	background: transparent;
+}
+/* Keep the original route discoverable but highlight only the visible pin. */
+[data-coding-browse]:has([data-ro-shortcut] .ro-nav[aria-current]):not(
+		:has([data-ia-group="pinned"][aria-expanded="false"])
+	)
+	[data-ro-slot]
+	.ro-rail-row:has(.ro-nav[aria-current]):not(:hover) {
 	background: transparent;
 }
 /* Project shortcuts share the board's surface, not a second toolbar. */

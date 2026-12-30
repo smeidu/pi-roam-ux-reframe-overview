@@ -1,3 +1,9 @@
+## [0.7.0]
+
+- Open **⋯** on a project’s **Overview** row and choose **Pin to sidebar**. The project name and Overview icon appear in **Pinned**, above your pinned sessions. Open it even when the project is folded.
+- Choose **Unpin from sidebar** on either row. The original project link stays in place. Desktop right-click and the phone drawer are supported.
+- Sidebar pins are personal. They don’t create a board, change shared pins or grant access. They follow project renames and disappear if you lose access.
+
 ## [0.6.0]
 
 - **Pin item** puts mini apps, Markdown documents, canvases and project files above the board. Choose an item from the project or one of its sessions, or pick a project file and confirm its relative path.

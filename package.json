@@ -1,6 +1,6 @@
 {
 	"name": "pi-roam-ux-reframe-overview",
-	"version": "0.6.0",
+	"version": "0.7.0",
 	"description": "A Pi Roam board with pinned mini apps, project files and decisions, live sessions and shared tickets for people and agents.",
 	"keywords": [
 		"pi-roam-plugin"

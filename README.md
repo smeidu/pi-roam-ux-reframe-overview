@@ -27,7 +27,7 @@ In **Plugins → Add plugin**, enter this Git source, review it and apply the ch
 git:github.com/smeidu/pi-roam-ux-reframe-overview@main
 ```
 
-A Pi owner installs plugins. The `main` branch lets Pi Roam check for updates. Approve an available update in **Plugins**. For a fixed release instead, use `git:github.com/smeidu/pi-roam-ux-reframe-overview@v0.6.0`. Tested with Pi Roam **1.12.0** and the built-in Coding, Files, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
+A Pi owner installs plugins. The `main` branch lets Pi Roam check for updates. Approve an available update in **Plugins**. For a fixed release instead, use `git:github.com/smeidu/pi-roam-ux-reframe-overview@v0.7.0`. Tested with Pi Roam **1.12.0** and the built-in Coding, Files, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
 
 Already following `main`? Check for updates before adding a source. Do not install a second copy. If your source is pinned to an earlier release, remove the **plugin source** in Plugins, then add the source above. Do not delete the board. Your existing boards stay in their projects; the internal plugin ID is unchanged.
 
@@ -43,6 +43,16 @@ Already following `main`? Check for updates before adding a source. Do not insta
 8. **Complete.** Move a ticket to **Done** when you decide it’s finished. Drag cards, use the three stage buttons inside a ticket, or check a box in **List**. On phones, tap or swipe between **To do**, **Doing** and **Done**. [Phone preview](docs/phone.png)
 
 [Writing on a phone](docs/freeform-phone.png) · [Inline composer](docs/assignment.png) · [Ticket conversation](docs/conversation.png)
+
+## Pin an Overview to your sidebar
+
+Expand a project and use **⋯** on its **Overview** row → **Pin to sidebar**. On desktop, hover over the row, focus it with the keyboard or right-click it. On a phone, use **⋯** in the drawer.
+
+![The Overview row’s Pin to sidebar menu and the resulting Field guide shortcut above a pinned session.](docs/sidebar-pin.png)
+
+Your shortcut appears in **Pinned** with the project name, even if the project is folded or has no board. Use **⋯ → Unpin from sidebar** on either row to remove the shortcut. The original link stays under the project. [Phone drawer](docs/sidebar-phone.png)
+
+These shortcuts are personal, unlike the shared board pins below. They follow project renames and don’t grant access. Overview works with the standard Coding sidebar and the collapsible Pinned section in [UX-reframe · IA + Sidebar Usability](https://github.com/smeidu/pi-roam-ux-reframe-sidebar).
 
 ## Pin mini apps and files
 
@@ -92,7 +102,7 @@ npm test
 
 **Coding integration.** The plugin replaces the `HostedView` component token to show Overview instead of Coding’s default project composer. It uses the host’s view order for other targets. Another plugin replacing that token or the project’s `CodingRailRows` entry can conflict. Pi Roam 1.12 has no child-row slot, so the project line mounts a link into its own expanded Coding list. A custom rail with different markup may omit the shortcut. No project data is created by navigation.
 
-The tests use disposable Pi Roam instances, an isolated browser and a simulated model. They exercise project navigation, the phone drawer, session and document creation, board storage, pinning and opening project items, access checks, human acceptance, agent replies and older boards. Set `OVERVIEW_SHOTS` to a directory to save test screenshots. `REFRAME_COMPANION` optionally names a trusted local UX-reframe plugin folder for a compatibility run.
+The tests use disposable Pi Roam instances, an isolated browser and a simulated model. They exercise project navigation, the phone drawer, session and document creation, board storage, pinning and opening project items, access checks, human acceptance, agent replies and older boards. Set `OVERVIEW_SHOTS` to a directory to save test screenshots. `REFRAME_COMPANION` optionally names a trusted local UI Themes plugin folder for a compatibility run. Set `REFRAME_SIDEBAR` to the local Sidebar plugin folder to test both kinds of pins under its collapsible heading.
 
 The board-first layout and the separation of task stages from agent activity were inspired by Armin Ronacher’s [Kanbanestrator design](https://github.com/mitsuhiko/pi-kanban-orchestrator/blob/main/docs/DESIGN.md). Overview uses existing project sessions, without requiring Git or starting an agent when a card moves.
 

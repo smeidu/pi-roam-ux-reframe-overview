@@ -21,7 +21,7 @@ import {
 import { Files } from "@earendil-works/pi-roam/v1/files";
 import { serveMarks, serveSelections, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { SessionDefaultsKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { Board, BoardId, BoardRows, type Pin, Seen, Sessions } from "./contract.ts";
+import { Board, BoardId, BoardRows, type Pin, PinnedProjects, Seen, Sessions, SidebarPin } from "./contract.ts";
 import { apply, empty, type Member, type Mutation, participants, readBoard, type Snapshot } from "./model.ts";
 import { pinType, projectPath } from "./pin-model.ts";
 import { overview } from "./plugin.ts";
@@ -92,8 +92,8 @@ async function checkPin(pin: Pin, workspace: WorkspaceId, ctx: Ctx<PiRoamPrincip
 	if (entry.kind !== "file" || pathBelow(folder, entry.path)?.join("/") !== pin.path) throw unavailable();
 }
 export default defineFacet((host) => {
-	serveMarks(host, [Seen]);
-	serveSelections(host, [Sessions, BoardRows]);
+	serveMarks(host, [Seen, SidebarPin]);
+	serveSelections(host, [Sessions, BoardRows, PinnedProjects]);
 	host.serve(Store, (_params, self) => {
 		const rows = self.table(Boards);
 		return {

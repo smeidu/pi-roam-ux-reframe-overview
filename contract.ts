@@ -1,9 +1,11 @@
 import {
 	agentTool,
+	bool,
 	editor,
 	type IdOf,
 	int,
 	lit,
+	marked,
 	method,
 	obj,
 	opt,
@@ -16,6 +18,7 @@ import {
 	union,
 	viewer,
 } from "@earendil-works/pi-roam/v1";
+import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { overview } from "./plugin.ts";
 
@@ -31,6 +34,14 @@ export const messages = overview.messages({
 });
 export const OverviewView = overview.view("overview");
 export const BoardView = overview.view("board");
+// Personal shortcut to a project view, independent of any shared board.
+export const SidebarPin = overview.mark("sidebar-pin", bool(), false);
+export const PinnedProjects = overview.selection("pinned-projects", {
+	kinds: [Project],
+	depth: "below",
+	where: marked(SidebarPin, true),
+	sort: [{ by: "name", dir: "asc" }],
+});
 export const Sessions = overview.selection("sessions", {
 	kinds: [SessionWorkspace],
 	depth: "here",
