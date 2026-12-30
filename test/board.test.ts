@@ -14,7 +14,17 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 import { Board, type Command, replyTool } from "../contract.ts";
-import { apply, empty, readBoard, type Snapshot, stageLabel, stageOf } from "../model.ts";
+import {
+	apply,
+	cardPreview,
+	cardTitle,
+	empty,
+	readBoard,
+	type Snapshot,
+	stageLabel,
+	stageOf,
+	ticketText,
+} from "../model.ts";
 import { overview } from "../plugin.ts";
 import server from "../server.ts";
 import { fixture as install } from "./fixture.ts";
@@ -337,4 +347,41 @@ it("reserves the last conversation entry for the current agent reply without dro
 	assert.equal(task.thread?.at(-1)?.text, "The result");
 	assert.throws(() => change(comment));
 	change({ op: "move", stage: "Done", id });
+});
+it("derives compact local labels from free text without splitting graphemes or requiring a first line", () => {
+	assert.equal(cardTitle("\n   Check the weather\nBring a map."), "Check the weather");
+	assert.equal(cardTitle(`Find alternate routes. ${"Extra context. ".repeat(20)}`), "Find alternate routes.");
+	assert.equal(
+		cardTitle(`Choose a route near the river that ${"avoids gravel and ".repeat(20)}stairs.`),
+		"Choose a route near the river",
+	);
+	const emoji = "🧑🏽‍🚒";
+	const long = emoji.repeat(35);
+	const title = cardTitle(long);
+	assert(title.length <= 72);
+	assert(long.startsWith(title.slice(0, -1)));
+	assert.equal(title.slice(0, -1).length % emoji.length, 0);
+	const words = cardTitle("north ".repeat(100));
+	assert(words.endsWith("north…"));
+	assert.throws(() => cardTitle(" \n"));
+});
+it("keeps long instructions verbatim through creation, renaming, reload and a later start", () => {
+	const { board, change } = fixture();
+	const instruction = `  ${"Read the complete report. ".repeat(220)}\n\n  Keep indentation.  \n`;
+	const title = cardTitle(instruction);
+	const fields = { ...added, title, instruction, note: "Board only", link: "https://example.org/" };
+	change({ ...fields, assignment: { kind: "agent", session, request: "full" } });
+	const task = board.tasks[0];
+	assert(task);
+	assert.equal(task.brief?.instruction, instruction);
+	assert.equal(task.thread?.[0]?.text, instruction);
+	change({ ...fields, op: "edit", id: task.id, title: "A different label" });
+	const after = readBoard(JSON.stringify(board)).tasks[0];
+	assert(after);
+	assert.equal(ticketText(after), instruction);
+	assert.equal(cardPreview(after), instruction.trim());
+	change({ op: "ask", id: task.id, request: "second", session, text: ticketText(after) });
+	assert.equal(task.thread?.[1]?.text, instruction);
+	assert.equal(ticketText({ title: "Legacy", description: "Original text" }), "Legacy\n\nOriginal text");
+	assert.throws(() => change({ ...fields, instruction: "  " }));
 });

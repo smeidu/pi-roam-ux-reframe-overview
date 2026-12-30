@@ -1,8 +1,9 @@
+import { useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useContext, useRef, useState } from "react";
 import { Directory, Picker } from "./assignment.tsx";
 import { Send } from "./brief.tsx";
-import type { Assignment, BoardId, Command, Stage } from "./contract.ts";
-import type { Task } from "./model.ts";
+import { type Assignment, type BoardId, type Command, instructionLimit, type Stage } from "./contract.ts";
+import { cardTitle, type Task, ticketText } from "./model.ts";
 import type { Change } from "./work.tsx";
 
 function Extras({ task }: { task?: Task }) {
@@ -21,7 +22,9 @@ function Extras({ task }: { task?: Task }) {
 }
 export function TaskForm({ task, change, close }: { task: Task; change: Change; close: () => void }) {
 	const initial = useRef(task).current;
-	const stale = (["title", "description", "note", "due", "link"] as const).some((k) => initial[k] !== task[k]);
+	const stale = (["title", "instruction", "description", "note", "due", "link"] as const).some(
+		(k) => initial[k] !== task[k],
+	);
 	return (
 		<form
 			onSubmit={async (e) => {
@@ -33,7 +36,7 @@ export function TaskForm({ task, change, close }: { task: Task; change: Change; 
 						op: "edit",
 						id: task.id,
 						title: String(data.get("title")),
-						description: String(data.get("description")),
+						instruction: String(data.get("instruction")),
 						note: String(data.get("note")),
 						due: String(data.get("due")),
 						link: String(data.get("link")),
@@ -44,12 +47,12 @@ export function TaskForm({ task, change, close }: { task: Task; change: Change; 
 		>
 			<h3>Edit task</h3>
 			<label>
-				Title
+				Card title · board only
 				<input required pattern=".*\S.*" name="title" maxLength={160} defaultValue={task.title} />
 			</label>
 			<label>
-				Description · shared when starting an agent
-				<textarea name="description" defaultValue={task.description} maxLength={2000} />
+				Instruction · shared when starting an agent
+				<textarea required name="instruction" defaultValue={ticketText(task)} maxLength={instructionLimit} />
 			</label>
 			<label>
 				Board notes
@@ -96,21 +99,17 @@ export function Composer({
 	const room = target.kind === "agent" ? dir?.rooms.find((r) => r.id === target.session) : undefined;
 	const person = target.kind === "person" ? dir?.people.find((p) => p.person === target.recipient) : undefined;
 	const unavailable = (target.kind === "agent" && !room) || (target.kind === "person" && !person);
-	const [title = "", ...lines] = text.split("\n");
-	const description = lines.join("\n").trim();
-	const invalid =
-		title.trim().length > 160
-			? "Use up to 160 characters on the first line."
-			: description.length > 2000
-				? "Use up to 2,000 characters below the title."
-				: "";
+	const narrow = useNarrowViewport();
+	const multiline = narrow || window.matchMedia("(pointer: coarse)").matches;
+	const over = text.length > instructionLimit;
+	const invalid = over || !text.trim();
 	function read(): Add | undefined {
-		if (adding || sending || unavailable || invalid || !title.trim() || !form.current?.reportValidity()) return;
+		if (adding || sending || unavailable || invalid || !form.current?.reportValidity()) return;
 		const data = new FormData(form.current);
 		return {
 			op: "add",
-			title: title.trim(),
-			description,
+			title: cardTitle(text),
+			instruction: text,
 			note: String(data.get("note")),
 			due: String(data.get("due")),
 			link: String(data.get("link")),
@@ -131,13 +130,14 @@ export function Composer({
 				<textarea
 					name="capture"
 					data-new-task=""
-					rows={Math.min(7, Math.max(1, lines.length + 1))}
+					rows={Math.min(7, text.split("\n").length)}
+					enterKeyHint={multiline ? "enter" : "done"}
 					aria-label="What should be done?"
 					placeholder="What should be done?"
 					value={text}
 					onChange={(e) => setText(e.target.value)}
 					onKeyDown={(e) => {
-						if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+						if (!multiline && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
 							e.preventDefault();
 							e.currentTarget.form?.requestSubmit();
 						}
@@ -150,11 +150,7 @@ export function Composer({
 					<div className="ro-target ro-end">
 						Assign to <Picker value={target} choose={assign} onAdding={onAdding} />
 					</div>
-					<button
-						type="submit"
-						className={room ? "" : "ro-primary"}
-						disabled={adding || unavailable || !title.trim() || !!invalid}
-					>
+					<button type="submit" className={room ? "" : "ro-primary"} disabled={adding || unavailable || invalid}>
 						{person ? "Offer task" : "Add"}
 					</button>
 					{room && !adding && (
@@ -166,7 +162,7 @@ export function Composer({
 							add={{ read, revision }}
 							label="Add & start"
 							onSending={onSending}
-							disabled={!title.trim() || !!invalid}
+							disabled={invalid}
 							finish={(id, error) => finish("In progress", id, error)}
 						/>
 					)}
@@ -184,8 +180,10 @@ export function Composer({
 				) : target.kind === "unassigned" ? (
 					<small>Anyone who can write on this board can claim it.</small>
 				) : null}
-				{(invalid || (!title.trim() && text.trim())) && (
-					<p role="alert">{invalid || "Put the title on the first line."}</p>
+				{over && (
+					<p role="alert">
+						Use up to {instructionLimit.toLocaleString()} characters for this task. Nothing has been sent.
+					</p>
 				)}
 				<div hidden={!expanded} className="ro-options" onInvalid={() => expand(true)}>
 					<Extras />
@@ -193,7 +191,10 @@ export function Composer({
 						Board notes
 						<textarea name="note" maxLength={2000} rows={2} placeholder="Not sent to the agent" />
 					</label>
-					<small>Shift + Enter adds a line. Due date, link and board notes stay on the board.</small>
+					<small>
+						{multiline ? "Return" : "Shift + Enter"} adds a line. Due date, link and board notes stay on the
+						board.
+					</small>
 				</div>
 			</form>
 		</fieldset>

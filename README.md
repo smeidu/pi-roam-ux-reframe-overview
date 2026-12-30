@@ -16,7 +16,7 @@ In **Plugins → Add plugin**, enter this Git source, review it and apply the ch
 git:github.com/smeidu/pi-roam-ux-reframe-overview@main
 ```
 
-A Pi owner installs plugins. The `main` branch lets Pi Roam check for updates. Approve an available update in **Plugins**. For a fixed release instead, use `git:github.com/smeidu/pi-roam-ux-reframe-overview@v0.5.0`. Tested with Pi Roam **1.12.0** and the built-in Coding, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
+A Pi owner installs plugins. The `main` branch lets Pi Roam check for updates. Approve an available update in **Plugins**. For a fixed release instead, use `git:github.com/smeidu/pi-roam-ux-reframe-overview@v0.5.1`. Tested with Pi Roam **1.12.0** and the built-in Coding, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
 
 Already following `main`? Check for updates before adding a source. Do not install a second copy. If your source is pinned to an earlier release, remove the **plugin source** in Plugins, then add the source above. Do not delete the board. Your existing boards stay in their projects; the internal plugin ID is unchanged.
 
@@ -25,13 +25,13 @@ Already following `main`? Check for updates before adding a source. Do not insta
 1. In Coding, click a project name, choose **Overview** under the expanded project, or use **⋯ → Overview**. All three open the project pane, keeping the sidebar on desktop and the drawer on phones. A project with no board still has Overview. The folder icon folds and unfolds the tree.
 2. The **Overview** tab uses the same window header as Chat. **+** beside the tab opens Pi Roam’s New menu for that project. **New Session** beside the project name opens its composer. Both follow your permissions. You can already follow the project’s visible sessions and their live status.
 3. Choose **Create shared board** when you want to share work. The default board is part of the same Overview row. Use **Board settings** for sharing and management. Separately named boards keep their own links. Editors can choose **Pin decision** beside **New Session** and optionally link a source. The decision panel appears only while a decision is pinned. To unpin, choose **Edit**, clear the text and save. Source links don’t grant anyone session access.
-4. **Create.** Type in **What should be done?** The first line is the title. **Shift + Enter** adds a description. Open **+ Details** for a due date, web link or board notes. Press **Enter** or choose **Add** to save without starting an agent.
+4. **Create.** Write or paste the whole instruction in **What should be done?** Use one paragraph or several (up to 16,000 characters total). Overview takes a short title from the opening text locally, without calling an agent. To rename the card without changing its instruction, open **Edit**. **+ Details** adds a due date, web link or board notes. On phones, **Return** adds a line; tap **Add** to save. On desktop, **Enter** saves and **Shift + Enter** adds a line.
 5. **Assign.** Use the picker in the composer or on a card you own. Change it at any time, including on a completed ticket. Assignment alone never sends an agent a message.
-6. **Start.** **Start →** moves your own work to **Doing**. For an agent, use **Add & start** or open the ticket and choose **Start agent**. This sends the title and description, plus reply instructions, to the session. Board notes, the separate link and the due date stay on the board.
-7. **Discuss.** Open a ticket. **Comment** posts to the board only. To answer a question or request a revision, write your message and choose **Send to** followed by the session name. Only that message and the reply instructions go to the session. With the box empty, **Send current ticket** sends the current title and description again. Questions and results stay in the conversation without a save step.
+6. **Start.** **Start →** moves your own work to **Doing**. For an agent, use **Add & start** or open the ticket and choose **Start agent**. This sends the full instruction, plus reply routing, to the session. The card title is not added to the message. Board notes, the separate link and the due date stay on the board.
+7. **Discuss.** Open a ticket. **Comment** posts to the board only. To answer a question or request a revision, write your message and choose **Send to** followed by the session name. Only that message and the reply instructions go to the session. With the box empty, **Send current ticket** sends the current instruction again. Questions and results stay in the conversation without a save step.
 8. **Complete.** Move a ticket to **Done** when you decide it’s finished. Drag cards, use the three stage buttons inside a ticket, or check a box in **List**. On phones, tap or swipe between **To do**, **Doing** and **Done**. [Phone preview](docs/phone.png)
 
-[Inline composer](docs/assignment.png) · [Ticket conversation](docs/conversation.png)
+[Writing on a phone](docs/freeform-phone.png) · [Inline composer](docs/assignment.png) · [Ticket conversation](docs/conversation.png)
 
 ## Who can I assign?
 
@@ -54,7 +54,7 @@ Editing a ticket doesn’t send an update. Reassigning, completing, taking owner
 - Board permissions use Pi Roam’s ticks. By default, Viewer can read, Participant can also comment, claim unassigned work and manage their own tickets, and Editor can also pin decisions and recover abandoned tickets.
 - Sending requires session Send access. The worker’s reply tick grants no board read or task editing through this plugin. The server matches the calling session, ticket and outstanding request. Identity comes from Pi Roam, not a name entered in a form.
 - Anyone with board Read can see names, session references, notes and conversations. Use Pi Roam’s sharing controls to change access.
-- Older boards open without a manual migration. Former Review tickets appear in Doing. Saved drafts, old instructions, outstanding replies and pinned decisions carry over. Board notes are not converted into agent instructions.
+- Older boards open without a manual migration. Former Review tickets appear in Doing. Saved drafts, old instructions, outstanding replies and pinned decisions carry over. For tickets from before v0.5.1, the original title and description together form the instruction. Board notes are not converted into agent instructions.
 - Each board is stored on the Pi, with up to 100 tickets, 200 conversation entries per ticket and the last 40 board activity items. Removing a completed ticket removes its conversation; earlier activity labels can remain. Deleting the board removes its data. No analytics, external assets or separate service.
 
 ## Development

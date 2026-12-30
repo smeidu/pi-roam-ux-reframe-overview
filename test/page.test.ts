@@ -330,7 +330,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.type(".ro-thread textarea", "Looks good.");
 		await b.click(".ro-detail h2 + button");
 		await b.settled(".ro-detail form [name=title]");
-		await b.type(".ro-detail form [name=description]", "Check spelling.");
+		await b.type(".ro-detail form [name=instruction]", "Check spelling.");
 		await b.click(".ro-detail form [type=submit]");
 		await b.settled(".ro-thread textarea");
 		assert.equal(await b.evaluate(`document.querySelector('.ro-thread textarea').value`), "Looks good.");
@@ -545,7 +545,7 @@ it("distinguishes assignment from explicit start, human acceptance and new sessi
 		assert(initial?.agent);
 		assert.equal(initial.brief, undefined);
 		assert.equal(initial.thread?.length, 0);
-		assert.match(initial.description ?? "", /trade-offs/);
+		assert.equal(initial.instruction, "Compare two routes\nSummarize the trade-offs and flag missing information.");
 		await b.reload();
 		await b.settled(".ro-task button");
 		assert.match(await b.text(".ro-task"), /Not started/);
@@ -693,6 +693,118 @@ it("distinguishes assignment from explicit start, human acceptance and new sessi
 			{ principal: other },
 		);
 		assert.equal((await snapshot()).tasks[0]?.offer?.person, offer.owner.person);
+		assert.deepEqual(b.errors, []);
+	} finally {
+		await page.close(ctx);
+	}
+});
+it("accepts a long paragraph on a phone, Return adds a line, and the card label never enters the instruction", async (t) => {
+	const { source, dir } = await fixture(t);
+	const page = await openPage(
+		{
+			plugins: [
+				source,
+				TEST_MODEL_PROVIDER,
+				...(process.env.REFRAME_COMPANION ? [process.env.REFRAME_COMPANION] : []),
+			],
+			viewport: PHONE,
+			colorScheme: "light",
+			as: async (server, c) => person(server, { name: "Editor", in: [(await thingsStore(server.host, c)).pi] }, c),
+		},
+		ctx,
+	);
+	const { server, browser: b } = page;
+	try {
+		const store = await thingsStore(server.host, ctx);
+		const provider = await testModelProvider(
+			server,
+			{ workspace: store.pi, by: page.as, script: ["Received.", "Received."] },
+			ctx,
+		);
+		const by = { kind: "plugin" as const, plugin: ids.plugin("test.maker") };
+		const project = await store.makeWorkspace(
+			{ workspace: store.pi, kind: Project.name, name: "Field guide", input: { folder: dir }, by },
+			ctx,
+		);
+		const room = await store.makeWorkspace(
+			{
+				workspace: project,
+				kind: SessionWorkspace.name,
+				name: "Research",
+				input: { model: { provider, model: ids.model("faux-1"), thinking: "off" } },
+				by,
+			},
+			ctx,
+		);
+		const thing = await store.make({ workspace: project, kind: Board.name, name: "Overview", input: {}, by }, ctx);
+		const snapshot = () =>
+			server.host.root(
+				async (c) => {
+					const ref = withTicks(await c.get(Board.contract, { workspace: project, thing }), "read");
+					assert(ref);
+					return JSON.parse(ref.snapshot.value) as Snapshot;
+				},
+				ctx,
+				{ principal: page.as },
+			);
+		await page.open(`/w/${store.pi}/${project}?app=pi.coding.app`);
+		const box = "[data-new-task]";
+		const add = "[data-ro-task-form] [type=submit]";
+		await b.settled(box);
+		const opening = "Compare the two routes to the lake.";
+		const paragraph = `${opening} Check how much shade each one offers, whether the bridges are accessible with a stroller and where families can refill water bottles. Note any seasonal closures and cite the source for each one.`;
+		assert(paragraph.length > 160);
+		await b.type(box, paragraph);
+		await b.wait(`!document.querySelector('${add}').disabled`);
+		assert.equal(await b.evaluate(`!!document.querySelector('.ro-capture [role=alert]')`), false);
+		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "freeform-phone.png"));
+		await b.enter();
+		assert.equal(await b.evaluate(`document.querySelector('${box}').value`), `${paragraph}\n`);
+		assert.equal((await snapshot()).tasks.length, 0);
+		await b.click(add);
+		await b.settled(".ro-task > button");
+		assert.equal(await b.text(".ro-task strong"), opening);
+		await b.click(".ro-task > button");
+		await b.settled(".ro-detail h2 + button");
+		await b.click(".ro-detail h2 + button");
+		await b.settled("[name=title]");
+		await b.evaluate(`document.querySelector('[name=title]').value='Lake routes'`);
+		await b.evaluate(`document.querySelector('.ro-detail [type=submit]').scrollIntoView({block:'center'})`);
+		await b.settled(".ro-detail [type=submit]");
+		await b.click(".ro-detail [type=submit]");
+		await b.wait(`document.querySelector('.ro-detail h2')?.innerText==='Lake routes'`);
+		await b.reload();
+		await b.settled(".ro-task > button");
+		await b.click(".ro-task > button");
+		await b.wait(
+			`document.querySelector('[data-ro-instruction]')?.textContent===${JSON.stringify(`${paragraph}\n`)}`,
+		);
+		const select = async (sel: string) =>
+			b.evaluate(
+				`(()=>{const s=document.querySelector('${sel}');s.value='agent:${room}';s.dispatchEvent(new Event('change',{bubbles:true}))})()`,
+			);
+		await select(".ro-detail select");
+		await b.wait(`!!document.querySelector('.ro-thread [data-ro-send]')`);
+		await b.evaluate(`document.querySelector('.ro-thread [data-ro-send]').scrollIntoView({block:'center'})`);
+		await b.settled(".ro-thread [data-ro-send]");
+		await b.click(".ro-thread [data-ro-send]");
+		await b.wait(`document.querySelector('[data-entry=instruction]')?.innerText.includes('Sent to')`);
+		assert.equal((await snapshot()).tasks[0]?.brief?.instruction, `${paragraph}\n`);
+		await b.evaluate(`document.querySelector('.ro-detail > button').scrollIntoView()`);
+		await b.settled(".ro-detail > button");
+		await b.click(".ro-detail > button");
+		await b.settled(box);
+		await b.type(box, paragraph);
+		await select("form select");
+		await b.settled("form [data-ro-send]");
+		await b.click("form [data-ro-send]");
+		await b.wait(
+			`document.querySelectorAll('.ro-task').length===2 && document.querySelectorAll('.ro-task span').length===2 && !document.querySelector('[data-new-task]').value`,
+		);
+		const latest = (await snapshot()).tasks[0];
+		assert(latest?.brief?.sent);
+		assert.equal(latest.brief.instruction, paragraph);
+		assert.equal(latest.title, opening);
 		assert.deepEqual(b.errors, []);
 	} finally {
 		await page.close(ctx);

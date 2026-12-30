@@ -66,8 +66,8 @@ export function Send({
 					const fields = add?.read();
 					if (add && !fields) return;
 					const id = task?.id ?? newTaskId(add?.revision ?? 0, request);
-					const instruction = fields ? ticketText(fields) : text?.trim();
-					if (!instruction) return;
+					const instruction = fields ? ticketText(fields) : text;
+					if (!instruction?.trim()) return;
 					if (
 						task &&
 						inFlight(task) &&
@@ -212,7 +212,7 @@ export function Discussion({
 					<ErrorLine text={error} />
 					<small>
 						{canSend
-							? `Comment stays on the board. ${text.trim() ? "Send shares only this message" : "Start or send shares the title and description"} with ${room.name}. Replies appear here. Session permissions and costs apply.`
+							? `Comment stays on the board. ${text.trim() ? "Send shares only this message" : "Start or send shares the instruction"} with ${room.name}. Replies appear here. Session permissions and costs apply.`
 							: "Comments are visible to board readers."}
 					</small>
 				</>

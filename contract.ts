@@ -36,6 +36,8 @@ export const Sessions = overview.selection("sessions", {
 	sort: [{ by: "touchedAt", dir: "desc" }],
 });
 const key = str({ min: 1, max: 64 });
+export const instructionLimit = 16000;
+const instruction = str({ min: 1, max: instructionLimit });
 const title = str({ min: 1, max: 160 });
 const text = str({ min: 1, max: 2000 });
 const date = str({ max: 10 });
@@ -43,6 +45,7 @@ export const Stage = union([lit("To do"), lit("In progress"), lit("Review"), lit
 export type Stage = Static<typeof Stage>;
 const fields = {
 	title,
+	instruction: opt(instruction),
 	description: opt(str({ max: 2000 })),
 	note: str({ max: 2000 }),
 	due: date,
@@ -74,7 +77,7 @@ export const Command = union([
 	obj({ op: lit("accept"), id: key }),
 	obj({ op: lit("decline"), id: key }),
 	obj({ op: lit("reclaim"), id: key }),
-	obj({ op: lit("ask"), id: key, session: SessionId, request: key, text: str({ min: 1, max: 4200 }) }),
+	obj({ op: lit("ask"), id: key, session: SessionId, request: key, text: instruction }),
 	obj({ op: lit("sent"), id: key, request: key }),
 	obj({ op: lit("save"), id: key }),
 	obj({ op: lit("cancel"), id: key }),

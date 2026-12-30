@@ -1,3 +1,10 @@
+## [0.5.1]
+
+- Write or paste a task in one go. The 160-character first-line restriction is gone. Instructions can be up to 16,000 characters, including a single paragraph.
+- Overview derives a short card title locally. Rename the card in **Edit** without changing the instruction. Starting an agent sends the full instruction, not the shortened title.
+- On phones, **Return** adds a line. Tap **Add** to save or **Add & start** to send. Desktop **Enter** and **Shift + Enter** shortcuts still work.
+- Existing tickets keep their original instructions, history and board-only notes.
+
 ## [0.5.0]
 
 **Create · Assign · Start · Discuss · Complete**

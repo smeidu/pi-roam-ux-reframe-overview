@@ -25,6 +25,7 @@ export type Task = {
 	id: string;
 	title: string;
 	note: string;
+	instruction?: string;
 	description?: string;
 	unassigned?: boolean;
 	agent?: SessionId;
@@ -64,7 +65,7 @@ function deny(): never {
 function nonempty(text: string) {
 	return text.trim() || reject("Enter some text.");
 }
-function details(input: Pick<Task, "due" | "title" | "note" | "link" | "description">) {
+function details(input: Pick<Task, "due" | "title" | "note" | "link" | "description" | "instruction">) {
 	const due = input.due;
 	if (
 		due &&
@@ -84,7 +85,15 @@ function details(input: Pick<Task, "due" | "title" | "note" | "link" | "descript
 		if (!["http:", "https:"].includes(url.protocol) || url.username || url.password)
 			reject("Use an HTTP or HTTPS link without credentials.");
 	}
-	return { due, link, description: input.description?.trim(), title: nonempty(input.title), note: input.note.trim() };
+	if (input.instruction !== undefined) nonempty(input.instruction);
+	return {
+		due,
+		link,
+		...(input.instruction !== undefined ? { instruction: input.instruction } : {}),
+		description: input.instruction === undefined ? input.description?.trim() : undefined,
+		title: nonempty(input.title),
+		note: input.note.trim(),
+	};
 }
 // Board role and name come from the caller's Pi share list, not form data.
 export function participants(rows: readonly ShareRow[]): Member[] {
@@ -92,8 +101,35 @@ export function participants(rows: readonly ShareRow[]): Member[] {
 		r.party.kind === "person" && r.role !== "viewer" ? [{ person: r.party.person, name: r.name }] : [],
 	);
 }
-export function ticketText(t: Pick<Task, "title" | "description">) {
-	return [t.title.trim(), t.description?.trim()].filter(Boolean).join("\n\n");
+// A local label, never a rewrite of the message. Keep a short first line or
+// sentence; otherwise break at a clause or word, avoiding split emoji.
+export function cardTitle(text: string) {
+	const first = nonempty(text).split(/\r?\n/, 1)[0]?.trim() ?? "";
+	if (first.length <= 72) return first;
+	const sentence = first.match(/^.{1,70}?[.!?](?=\s)/)?.[0];
+	if (sentence) return sentence;
+	const clause = first.match(/^(.{24,70}?)(?:[,;:]\s|\s[–—]\s|\s(?:that|which|where)\s)/i)?.[1];
+	if (clause) return clause.trimEnd();
+	const cut = first.slice(0, 72).lastIndexOf(" ");
+	if (cut >= 24) return `${first.slice(0, cut).trimEnd()}…`;
+	let prefix = "";
+	for (const { segment } of new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(first)) {
+		if (prefix.length + segment.length > 71) break;
+		prefix += segment;
+	}
+	return `${prefix.trimEnd()}…`;
+}
+// Pre-0.5.1 tickets used title + description as the instruction. Board notes
+// were never part of it. Editing the label must not change the message.
+export function ticketText(t: Pick<Task, "title" | "description" | "instruction">) {
+	return t.instruction ?? [t.title.trim(), t.description?.trim()].filter(Boolean).join("\n\n");
+}
+export function cardPreview(t: Task) {
+	if (t.instruction === undefined) return t.description || t.note;
+	const body = t.instruction.trim();
+	const prefix = t.title.replace(/…$/, "");
+	if (body === t.title) return t.note;
+	return prefix && body.startsWith(prefix) ? body.slice(prefix.length).replace(/^[,;:]?\s*/, "") : body;
 }
 export function newTaskId(revision: number, request: string) {
 	return `task-${revision}-${request}`;
@@ -229,7 +265,7 @@ export function apply(board: Snapshot, m: Mutation, now: number) {
 			};
 			if (a) assign(task, a);
 			if (a?.kind === "agent") {
-				task.description ??= a.text?.trim();
+				if (task.instruction === undefined) task.description ??= a.text?.trim();
 				if (request) start(task, actor, a.session, request, ticketText(task), now);
 			}
 			board.tasks.unshift(task);
@@ -299,7 +335,8 @@ export function apply(board: Snapshot, m: Mutation, now: number) {
 	}
 	if (c.op === "ask") {
 		if (t.stage === "Done" || t.offer || t.unassigned || (t.agent && t.agent !== c.session)) deny();
-		start(t, actor, c.session, c.request, nonempty(c.text), now);
+		nonempty(c.text);
+		start(t, actor, c.session, c.request, c.text, now);
 		return note("Requested agent work");
 	}
 	// Older clients may still send save/cancel. Neither discards conversation history.

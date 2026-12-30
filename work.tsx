@@ -13,7 +13,7 @@ import { createContext, type ReactNode, useContext, useRef, useState } from "rea
 import { Assignee, Directory, inFlight, useDirectory } from "./assignment.tsx";
 import { Discussion } from "./brief.tsx";
 import { type Board, type BoardId, BoardRows, type Command, Seen, type Stage } from "./contract.ts";
-import { readBoard, type Snapshot, stageLabel, stageOf, type Task } from "./model.ts";
+import { cardPreview, readBoard, type Snapshot, stageLabel, stageOf, type Task } from "./model.ts";
 import { Composer, TaskForm } from "./task-form.tsx";
 
 // Keep the pin action tied to the selected board’s permissions and revision,
@@ -347,6 +347,7 @@ export function Work({
 									{group.map((t) => {
 										const can = !!write && me === t.owner.person;
 										const status = state(t, rooms);
+										const preview = cardPreview(t);
 										return (
 											<div className="ro-task" key={t.id} data-needs={required.has(t.id) ? "" : undefined}>
 												{list && (
@@ -378,9 +379,7 @@ export function Work({
 													}}
 												>
 													<strong>{t.title}</strong>
-													{(t.description || t.note) && !list && (
-														<small className="ro-description">{t.description || t.note}</small>
-													)}
+													{preview && !list && <small className="ro-description">{preview}</small>}
 													{status && (
 														<span
 															data-state={
@@ -501,7 +500,16 @@ function TaskDetail({
 					</button>
 				)}
 			</div>
-			{t.description && <p className="ro-text">{t.description}</p>}
+			{t.instruction !== undefined
+				? t.instruction !== t.title && (
+						<div>
+							<small>Instruction</small>
+							<p className="ro-text" data-ro-instruction="">
+								{t.instruction}
+							</p>
+						</div>
+					)
+				: t.description && <p className="ro-text">{t.description}</p>}
 			<div className="ro-row ro-task-state">
 				{mine ? (
 					stages.map((stage) => (
