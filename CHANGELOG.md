@@ -1,3 +1,8 @@
+## [0.5.2]
+
+- Removed the Board notes field from task creation and editing. **Details** now contains only **Due date** and **Attach link**.
+- Previously saved notes remain readable on the ticket, survive edits and are never included in the agent instruction.
+
 ## [0.5.1]
 
 - Write or paste a task in one go. The 160-character first-line restriction is gone. Instructions can be up to 16,000 characters, including a single paragraph.

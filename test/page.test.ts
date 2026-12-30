@@ -531,7 +531,11 @@ it("distinguishes assignment from explicit start, human acceptance and new sessi
 		await choose("Compare two routes", "Research");
 		await b.settled("[data-ro-send]");
 		await b.click(".ro-tools .ro-link");
-		await b.type("[name=note]", "Discuss the options at our next review.");
+		await b.settled(".ro-options [name=due]");
+		assert.deepEqual(await b.evaluate(`Array.from(document.querySelectorAll('.ro-options [name]'),el=>el.name)`), [
+			"due",
+			"link",
+		]);
 		await b.type("[name=link]", "https://example.org/route");
 		await b.evaluate(
 			`(()=>{const e=document.querySelector('[data-new-task]');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'Compare two routes\\nSummarize the trade-offs and flag missing information.');e.dispatchEvent(new Event('input',{bubbles:true}))})()`,
@@ -543,6 +547,7 @@ it("distinguishes assignment from explicit start, human acceptance and new sessi
 		await b.wait(`document.querySelector('.ro-task')?.innerText.includes('Not started')`);
 		const initial = (await snapshot()).tasks[0];
 		assert(initial?.agent);
+		assert.equal(initial.note, "");
 		assert.equal(initial.brief, undefined);
 		assert.equal(initial.thread?.length, 0);
 		assert.equal(initial.instruction, "Compare two routes\nSummarize the trade-offs and flag missing information.");
@@ -764,10 +769,37 @@ it("accepts a long paragraph on a phone, Return adds a line, and the card label 
 		await b.click(add);
 		await b.settled(".ro-task > button");
 		assert.equal(await b.text(".ro-task strong"), opening);
+		// Simulate a saved note from an older client. Editing the label must not clear it.
+		const before = await snapshot();
+		const saved = before.tasks[0];
+		assert(saved);
+		await server.host.root(
+			async (c) => {
+				const ref = withTicks(await c.get(Board.contract, { workspace: project, thing }), "write");
+				assert(ref);
+				await ref.change(
+					{
+						revision: before.revision,
+						command: {
+							op: "edit",
+							id: saved.id,
+							title: saved.title,
+							instruction: saved.instruction,
+							note: "For board readers only",
+							due: "",
+						},
+					},
+					c,
+				);
+			},
+			ctx,
+			{ principal: page.as },
+		);
 		await b.click(".ro-task > button");
 		await b.settled(".ro-detail h2 + button");
 		await b.click(".ro-detail h2 + button");
 		await b.settled("[name=title]");
+		assert.equal(await b.evaluate(`!!document.querySelector('.ro-detail [name=note]')`), false);
 		await b.evaluate(`document.querySelector('[name=title]').value='Lake routes'`);
 		await b.evaluate(`document.querySelector('.ro-detail [type=submit]').scrollIntoView({block:'center'})`);
 		await b.settled(".ro-detail [type=submit]");
@@ -779,6 +811,7 @@ it("accepts a long paragraph on a phone, Return adds a line, and the card label 
 		await b.wait(
 			`document.querySelector('[data-ro-instruction]')?.textContent===${JSON.stringify(`${paragraph}\n`)}`,
 		);
+		assert.match(await b.text(".ro-detail .ro-note"), /For board readers only/);
 		const select = async (sel: string) =>
 			b.evaluate(
 				`(()=>{const s=document.querySelector('${sel}');s.value='agent:${room}';s.dispatchEvent(new Event('change',{bubbles:true}))})()`,

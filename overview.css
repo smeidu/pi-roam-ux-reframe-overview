@@ -316,13 +316,9 @@
 .ro-overview [data-new-task]:focus-visible {
 	outline: none;
 }
-.ro-capture form > small,
-.ro-capture .ro-note {
+.ro-capture form > small {
 	display: block;
 	margin-top: 0.3rem;
-}
-.ro-capture .ro-note .ro-link {
-	margin-inline-start: 0.6rem;
 }
 .ro-target {
 	flex-wrap: wrap;
@@ -350,8 +346,6 @@
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 0.6rem;
-}
-.ro-options:not([hidden]) {
 	border-top: 1px solid var(--line);
 	margin-top: 0.65rem;
 	padding-block: 0.75rem;
@@ -684,10 +678,6 @@
 	}
 	.ro-tools .ro-primary {
 		padding-inline: 0.6rem;
-	}
-	.ro-capture .ro-note .ro-link {
-		display: block;
-		margin: 0;
 	}
 }
 .ro-window {

@@ -37,7 +37,7 @@ export function TaskForm({ task, change, close }: { task: Task; change: Change; 
 						id: task.id,
 						title: String(data.get("title")),
 						instruction: String(data.get("instruction")),
-						note: String(data.get("note")),
+						note: task.note,
 						due: String(data.get("due")),
 						link: String(data.get("link")),
 					})
@@ -53,10 +53,6 @@ export function TaskForm({ task, change, close }: { task: Task; change: Change; 
 			<label>
 				Instruction · shared when starting an agent
 				<textarea required name="instruction" defaultValue={ticketText(task)} maxLength={instructionLimit} />
-			</label>
-			<label>
-				Board notes
-				<textarea name="note" maxLength={2000} defaultValue={task.note} />
 			</label>
 			<Extras task={task} />
 			<div className="ro-row">
@@ -110,7 +106,7 @@ export function Composer({
 			op: "add",
 			title: cardTitle(text),
 			instruction: text,
-			note: String(data.get("note")),
+			note: "",
 			due: String(data.get("due")),
 			link: String(data.get("link")),
 			assignment: target,
@@ -187,13 +183,8 @@ export function Composer({
 				)}
 				<div hidden={!expanded} className="ro-options" onInvalid={() => expand(true)}>
 					<Extras />
-					<label>
-						Board notes
-						<textarea name="note" maxLength={2000} rows={2} placeholder="Not sent to the agent" />
-					</label>
 					<small>
-						{multiline ? "Return" : "Shift + Enter"} adds a line. Due date, link and board notes stay on the
-						board.
+						{multiline ? "Return" : "Shift + Enter"} adds a line. The due date and link stay on the board.
 					</small>
 				</div>
 			</form>
