@@ -1,9 +1,9 @@
-import { uuidv7 } from "@earendil-works/pi-roam/v1";
-import { type ReactNode, useState } from "react";
-import { Dispatch } from "./brief.tsx";
-import type { BoardId, Command, Stage } from "./contract.ts";
-import { assignedBrief, type Member, type Task } from "./model.ts";
-import type { Change, Room } from "./work.tsx";
+import { type ReactNode, useContext, useRef, useState } from "react";
+import { Directory, Picker } from "./assignment.tsx";
+import { Send } from "./brief.tsx";
+import type { Assignment, BoardId, Command, Stage } from "./contract.ts";
+import type { Task } from "./model.ts";
+import type { Change } from "./work.tsx";
 
 function Extras({ task }: { task?: Task }) {
 	return (
@@ -20,16 +20,20 @@ function Extras({ task }: { task?: Task }) {
 	);
 }
 export function TaskForm({ task, change, close }: { task: Task; change: Change; close: () => void }) {
+	const initial = useRef(task).current;
+	const stale = (["title", "description", "note", "due", "link"] as const).some((k) => initial[k] !== task[k]);
 	return (
 		<form
 			onSubmit={async (e) => {
 				e.preventDefault();
+				if (stale) return;
 				const data = new FormData(e.currentTarget);
 				if (
 					await change({
 						op: "edit",
 						id: task.id,
 						title: String(data.get("title")),
+						description: String(data.get("description")),
 						note: String(data.get("note")),
 						due: String(data.get("due")),
 						link: String(data.get("link")),
@@ -44,12 +48,19 @@ export function TaskForm({ task, change, close }: { task: Task; change: Change; 
 				<input required pattern=".*\S.*" name="title" maxLength={160} defaultValue={task.title} />
 			</label>
 			<label>
-				Notes
+				Description · shared when starting an agent
+				<textarea name="description" defaultValue={task.description} maxLength={2000} />
+			</label>
+			<label>
+				Board notes
 				<textarea name="note" maxLength={2000} defaultValue={task.note} />
 			</label>
 			<Extras task={task} />
 			<div className="ro-row">
-				<button type="submit" className="ro-primary">
+				{stale && (
+					<p role="alert">Someone changed these details. Copy your edits and reopen this ticket before saving.</p>
+				)}
+				<button type="submit" disabled={stale} className="ro-primary">
 					Save changes
 				</button>
 				<button type="button" className="ro-link" onClick={close}>
@@ -60,12 +71,9 @@ export function TaskForm({ task, change, close }: { task: Task; change: Change; 
 	);
 }
 type Add = Extract<Command, { op: "add" }>;
-type Preview = Add & { assignment: Extract<Add["assignment"], { kind: "agent" }> };
 export function Composer({
 	change,
 	board,
-	rooms,
-	people,
 	moreSessions,
 	revision,
 	finish,
@@ -73,21 +81,21 @@ export function Composer({
 }: {
 	change: Change;
 	board: BoardId;
-	rooms: Room[];
 	moreSessions: ReactNode;
-	people: Member[];
 	revision: number;
 	finish: (stage: Stage, id?: string, error?: string) => void;
 	pending: boolean;
 }) {
-	const [target, assign] = useState("");
+	const dir = useContext(Directory);
+	const [target, assign] = useState<Assignment>({ kind: "me" });
 	const [text, setText] = useState("");
-	const [review, setReview] = useState<Preview>();
+	const [adding, onAdding] = useState(false);
+	const [sending, onSending] = useState(false);
 	const [expanded, expand] = useState(false);
-	const [error, warn] = useState("");
-	const room = rooms.find((r) => `agent:${r.id}` === target);
-	const person = people.find((p) => `person:${p.person}` === target);
-	const unavailable = !!target && !room && !person;
+	const form = useRef<HTMLFormElement>(null);
+	const room = target.kind === "agent" ? dir?.rooms.find((r) => r.id === target.session) : undefined;
+	const person = target.kind === "person" ? dir?.people.find((p) => p.person === target.recipient) : undefined;
+	const unavailable = (target.kind === "agent" && !room) || (target.kind === "person" && !person);
 	const [title = "", ...lines] = text.split("\n");
 	const description = lines.join("\n").trim();
 	const invalid =
@@ -96,36 +104,28 @@ export function Composer({
 			: description.length > 2000
 				? "Use up to 2,000 characters below the title."
 				: "";
+	function read(): Add | undefined {
+		if (adding || sending || unavailable || invalid || !title.trim() || !form.current?.reportValidity()) return;
+		const data = new FormData(form.current);
+		return {
+			op: "add",
+			title: title.trim(),
+			description,
+			note: String(data.get("note")),
+			due: String(data.get("due")),
+			link: String(data.get("link")),
+			assignment: target,
+		};
+	}
 	return (
-		<fieldset className="ro-capture" disabled={pending}>
+		<fieldset className="ro-capture" disabled={pending || sending}>
 			<form
-				hidden={!!review}
+				ref={form}
 				data-ro-task-form=""
 				onSubmit={async (e) => {
 					e.preventDefault();
-					if (review || unavailable || invalid || !title.trim()) return;
-					const data = new FormData(e.currentTarget);
-					const note = [room ? "" : description, String(data.get("note")).trim()].filter(Boolean).join("\n\n");
-					if (note.length > 2000) {
-						warn("Use up to 2,000 characters for the description and notes combined.");
-						return;
-					}
-					const command: Add = {
-						op: "add",
-						title: title.trim(),
-						note,
-						due: String(data.get("due")),
-						link: String(data.get("link")),
-					};
-					if (room) {
-						const assignment = { kind: "agent" as const, session: room.id, request: uuidv7(), text: description };
-						if (!(e.nativeEvent as SubmitEvent).submitter?.hasAttribute("data-ro-later")) {
-							setReview({ ...command, assignment });
-							return;
-						}
-						command.assignment = assignment;
-					} else if (person) command.assignment = { kind: "person", recipient: person.person };
-					if (await change(command)) finish("To do");
+					const command = read();
+					if (command && (await change(command))) finish("To do");
 				}}
 			>
 				<textarea
@@ -135,10 +135,7 @@ export function Composer({
 					aria-label="What should be done?"
 					placeholder="What should be done?"
 					value={text}
-					onChange={(e) => {
-						setText(e.target.value);
-						warn("");
-					}}
+					onChange={(e) => setText(e.target.value)}
 					onKeyDown={(e) => {
 						if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
 							e.preventDefault();
@@ -150,101 +147,55 @@ export function Composer({
 					<button type="button" className="ro-link" aria-expanded={expanded} onClick={() => expand(!expanded)}>
 						{expanded ? "− Details" : "+ Details"}
 					</button>
-					<label className="ro-end">
-						Assign to{" "}
-						<select
-							name="assignee"
-							value={target}
-							onChange={(e) => {
-								assign(e.target.value);
-								warn("");
-							}}
-						>
-							<option value="">Me</option>
-							{unavailable && (
-								<option value={target} disabled>
-									Unavailable
-								</option>
-							)}
-							{!!rooms.length && (
-								<optgroup label="Project agents · sessions">
-									{rooms.map((r) => (
-										<option key={r.id} value={`agent:${r.id}`}>
-											{r.name}
-										</option>
-									))}
-								</optgroup>
-							)}
-							{!!people.length && (
-								<optgroup label="People · available for handover">
-									{people.map((p) => (
-										<option key={p.person} value={`person:${p.person}`}>
-											{p.name}
-										</option>
-									))}
-								</optgroup>
-							)}
-						</select>
-					</label>
-					<button type="submit" className="ro-primary" disabled={unavailable || !title.trim() || !!invalid}>
-						{room ? "Review message" : person ? "Offer task" : "Add"}
+					<div className="ro-target ro-end">
+						Assign to <Picker value={target} choose={assign} onAdding={onAdding} />
+					</div>
+					<button
+						type="submit"
+						className={room ? "" : "ro-primary"}
+						disabled={adding || unavailable || !title.trim() || !!invalid}
+					>
+						{person ? "Offer task" : "Add"}
 					</button>
+					{room && !adding && (
+						<Send
+							key={room.id}
+							board={board}
+							room={room}
+							change={change}
+							add={{ read, revision }}
+							label="Add & start"
+							onSending={onSending}
+							disabled={!title.trim() || !!invalid}
+							finish={(id, error) => finish("In progress", id, error)}
+						/>
+					)}
 				</div>
 				{moreSessions}
-				{unavailable ? (
+				{adding ? null : unavailable ? (
 					<p role="alert">Assignment unavailable. Choose again.</p>
 				) : room ? (
-					<div className="ro-row ro-note">
-						<small>
-							Shift + Enter adds instructions. The title and instructions go to {room.name} after review.
-						</small>
-						<button type="submit" disabled={!title.trim() || !!invalid} data-ro-later="" className="ro-link">
-							Save without sending
-						</button>
-					</div>
+					<small>
+						Add saves only. Add &amp; start sends the text above to {room.name}. Session permissions and costs
+						apply.
+					</small>
 				) : person ? (
 					<small>You stay responsible until {person.name} accepts.</small>
+				) : target.kind === "unassigned" ? (
+					<small>Anyone who can write on this board can claim it.</small>
 				) : null}
-				{(invalid || error || (!title.trim() && text.trim())) && (
-					<p role="alert">{invalid || error || "Put the title on the first line."}</p>
+				{(invalid || (!title.trim() && text.trim())) && (
+					<p role="alert">{invalid || "Put the title on the first line."}</p>
 				)}
 				<div hidden={!expanded} className="ro-options" onInvalid={() => expand(true)}>
 					<Extras />
 					<label>
 						Board notes
-						<textarea
-							name="note"
-							maxLength={2000}
-							rows={2}
-							placeholder="Not sent to the agent"
-							onChange={() => warn("")}
-						/>
+						<textarea name="note" maxLength={2000} rows={2} placeholder="Not sent to the agent" />
 					</label>
 					<small>Shift + Enter adds a line. Due date, link and board notes stay on the board.</small>
 				</div>
 			</form>
-			{review &&
-				(room && room.id === review.assignment.session ? (
-					<Dispatch
-						key={review.assignment.request}
-						room={room}
-						board={board}
-						task={assignedBrief(revision, review.title, review.assignment)}
-						change={change}
-						creation={{
-							save: () => change(review),
-							finish: (id, error) => finish("In progress", id, error),
-							back: () => setReview(undefined),
-						}}
-					/>
-				) : (
-					<>
-						<p role="alert">Session unavailable. Choose another assignment.</p>
-						<button type="button" onClick={() => setReview(undefined)}>
-							Back to task
-						</button>
-					</>
-				))}
 		</fieldset>
 	);
 }

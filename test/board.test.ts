@@ -14,7 +14,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 import { Board, type Command, replyTool } from "../contract.ts";
-import { apply, empty, type Snapshot, stageLabel, stageOf } from "../model.ts";
+import { apply, empty, readBoard, type Snapshot, stageLabel, stageOf } from "../model.ts";
 import { overview } from "../plugin.ts";
 import server from "../server.ts";
 import { fixture as install } from "./fixture.ts";
@@ -56,25 +56,26 @@ function fixture() {
 	const board = empty();
 	const editor = { person: ids.person("e"), name: "Editor" };
 	const user = { person: ids.person("u"), name: "User" };
-	const change = (command: Command, actor = editor) =>
-		apply(board, { actor, command, revision: board.revision, manage: actor === editor }, 42);
+	const change = (command: Command, actor = editor, recipient?: typeof user) =>
+		apply(board, { actor, command, recipient, revision: board.revision, manage: actor === editor }, 42);
 	change(added);
 	const task = board.tasks[0];
 	assert(task);
 	return { board, task, id: task.id, user, change };
 }
-it("only an opted-in recipient can accept; withdrawal, decline and task locks work", () => {
+it("only the recipient can accept; an offer never locks out the owner", () => {
 	const { task, id, user, change } = fixture();
 	const offer = { op: "offer", id, recipient: user.person } as const;
 	assert.throws(() => change(offer));
 	change({ op: "join" }, user);
-	change(offer);
+	assert.throws(() => change(offer)); // old opt-in is not a permission
+	change(offer, undefined, user);
 	assert.throws(() => change({ op: "accept", id }));
-	assert.throws(() => change({ op: "move", id, stage: "Done" }));
+	change({ op: "move", id, stage: "In progress" });
 	change({ op: "decline", id }, user);
-	change(offer);
+	change(offer, undefined, user);
 	change({ op: "decline", id });
-	change(offer);
+	change(offer, undefined, user);
 	change({ op: "accept", id }, user);
 	assert.equal(task.owner.person, user.person);
 	assert.throws(() => change({ op: "edit", id, title: "not mine", note: "", due: "" }));
@@ -89,7 +90,7 @@ it("rejects spoofed, stale, duplicate and cancelled replies; only owner can save
 	change(ask);
 	const reply = { id, request: "a", kind: "question", text: "Which day?" } as const;
 	assert.throws(() => apply(board, { session: ids.session("other"), reply }, 43));
-	assert.throws(() => change({ op: "move", id, stage: "Done" }));
+	change({ op: "move", id, stage: "In progress" });
 	apply(board, { session, reply }, 43);
 	assert.throws(() => apply(board, { session, reply }, 43));
 	assert.throws(() => change({ op: "save", id }));
@@ -99,7 +100,7 @@ it("rejects spoofed, stale, duplicate and cancelled replies; only owner can save
 	assert.throws(() => change({ op: "save", id }, user));
 	change({ op: "save", id });
 	assert.equal(task.saved?.text, "Friday");
-	assert.equal(task.stage, "Review");
+	assert.equal(task.stage, "In progress");
 	change({ ...ask, request: "c" });
 	change({ op: "cancel", id });
 	assert.throws(() => apply(board, { session, reply: { ...reply, request: "c" } }, 45));
@@ -182,13 +183,14 @@ it("creates an offer in one write and leaves ownership with the creator until ac
 	assert.throws(() => change(offer));
 	assert.equal(board.tasks.length, 1);
 	change({ op: "join" }, user);
+	assert.throws(() => change(offer)); // old opt-in is not a permission
 	assert.throws(() => change(offer, user));
-	change(offer);
+	change(offer, undefined, user);
 	const offered = board.tasks[0];
 	assert(offered);
 	assert.equal(offered.owner.person, task.owner.person);
 	assert.equal(offered.offer?.person, user.person);
-	assert.throws(() => change({ op: "move", id: offered.id, stage: "Done" }));
+	change({ op: "edit", id: offered.id, title: "Updated", note: "", due: "" });
 	change({ op: "accept", id: offered.id }, user);
 	assert.equal(offered.owner.person, user.person);
 });
@@ -214,7 +216,7 @@ it("reserves an agent task without dispatching, then binds the reply and review 
 	apply(board, { session, reply }, 45);
 	assert.throws(() => change({ op: "save", id }, user));
 	change({ op: "save", id });
-	assert.equal(first.stage, "Review");
+	assert.equal(first.stage, "In progress");
 	assert.equal(first.owner.person, task.owner.person);
 	change({ op: "move", id, stage: "Done" });
 	change({ op: "remove", id });
@@ -223,9 +225,10 @@ it("reserves an agent task without dispatching, then binds the reply and review 
 	assert.throws(() => apply(board, { session, reply }, 46));
 });
 
-it("shows legacy drafts in Review; explicit revision and completion remain separate", () => {
+it("shows legacy drafts in Doing; explicit revision and completion remain separate", () => {
 	const { task, change, id, board } = fixture();
-	task.stage = "In progress";
+	delete task.thread;
+	task.stage = "Review";
 	task.brief = {
 		session,
 		request: "legacy",
@@ -233,19 +236,19 @@ it("shows legacy drafts in Review; explicit revision and completion remain separ
 		sent: true,
 		answer: { kind: "draft", text: "Previous draft" },
 	};
-	assert.equal(stageOf(task), "Review");
-	assert.equal(task.stage, "In progress");
+	assert.equal(stageOf(task), "In progress");
+	assert.equal(task.stage, "Review");
 	change({ op: "ask", session, id, request: "edit", text: "Revise that." });
 	change({ op: "sent", id, request: "edit" });
-	assert.equal(stageLabel(stageOf(task)), "Working");
+	assert.equal(stageLabel(stageOf(task)), "Doing");
 	apply(board, { session, reply: { id, request: "edit", kind: "question", text: "Which section?" } }, 45);
-	assert.equal(stageLabel(stageOf(task)), "Working");
+	assert.equal(stageLabel(stageOf(task)), "Doing");
 	change({ op: "ask", session, id, request: "answer", text: "The first." });
 	apply(board, { session, reply: { id, request: "answer", kind: "draft", text: "Revised." } }, 46);
 	change({ op: "sent", id, request: "answer" });
-	assert.equal(stageOf(task), "Review");
+	assert.equal(stageOf(task), "In progress");
 	change({ op: "save", id });
-	assert.equal(stageOf(task), "Review");
+	assert.equal(stageOf(task), "In progress");
 	change({ op: "move", stage: "Done", id });
 	assert.equal(stageOf(task), "Done");
 });
@@ -257,4 +260,81 @@ it("accepts web references only and leaves task movement independent of dispatch
 	assert.equal(task.link, "https://example.org/route");
 	change({ op: "move", stage: "Review", id });
 	assert.equal(task.brief, undefined);
+});
+it("adapts old boards without losing saved drafts, outstanding turns, decision or board-only notes", () => {
+	const { board, task, id } = fixture();
+	delete task.thread;
+	task.stage = "Review";
+	task.note = "Do not send";
+	board.decision = { by: task.owner, at: 1, text: "Hold" };
+	task.saved = { text: "Old result", by: task.owner, session, at: 2 };
+	task.brief = { session, request: "old", instruction: "Proofread\n\nCheck first section", sent: true };
+	const loaded = readBoard(JSON.stringify(board));
+	const item = loaded.tasks[0];
+	assert(item);
+	assert.equal(item.stage, "In progress");
+	assert.equal(item.note, task.note);
+	assert.equal(item.description, "Check first section");
+	assert.equal(loaded.revision, board.revision);
+	assert.deepEqual(loaded.decision, board.decision);
+	assert.equal(item.agent, session);
+	apply(loaded, { session, reply: { id, request: "old", kind: "draft", text: "Latest" } }, 43);
+	assert.deepEqual(
+		readBoard(JSON.stringify(loaded)).tasks[0]?.thread?.map((e) => e.text),
+		["Old result", task.brief.instruction, "Latest"],
+	);
+});
+it("preserves human moves, edits and comments through delivery; obsolete replies cannot reopen or reassign work", () => {
+	const { board, task, id, change, user } = fixture();
+	change({ op: "assign", id, assignment: { kind: "agent", session } });
+	assert.equal(task.brief, undefined);
+	const ask = { op: "ask", id, session, request: "first", text: "Check" } as const;
+	const reply = { id, request: "first", kind: "draft", text: "Done?" } as const;
+	change(ask);
+	change({ op: "comment", id, text: "Board only" }, user);
+	change({ op: "edit", id, title: "Updated", note: "Not for session", due: "" });
+	change({ op: "move", stage: "To do", id });
+	change({ op: "sent", id, request: "first" });
+	apply(board, { session, reply }, 43);
+	assert.equal(task.stage, "To do");
+	assert.equal(task.title, "Updated");
+	assert.throws(() => change(ask));
+	change({ ...ask, request: "next" });
+	change({ op: "assign", id, assignment: { kind: "agent", session: ids.session("next") } });
+	assert.throws(() => apply(board, { session, reply: { ...reply, request: "next" } }, 44));
+	assert.equal(task.agent, ids.session("next"));
+	change({ ...ask, session: ids.session("next"), request: "final" });
+	change({ op: "move", id, stage: "Done" });
+	assert.throws(() => apply(board, { session: ids.session("next"), reply: { ...reply, request: "final" } }, 45));
+	assert.throws(() => change({ op: "sent", id, request: "final" }));
+	assert.equal(task.stage, "Done");
+	assert.deepEqual(
+		task.thread?.map((e) => e.kind),
+		["instruction", "comment", "draft", "instruction", "instruction"],
+	);
+});
+it("lets writers claim open work; completion withdraws an offer without granting ownership", () => {
+	const { task, id, user, change } = fixture();
+	change({ op: "assign", id, assignment: { kind: "unassigned" } });
+	change({ op: "assign", id, assignment: { kind: "me" } }, user);
+	assert.equal(task.owner.person, user.person);
+	assert.throws(() => change({ op: "move", id, stage: "Done" }));
+	change({ op: "reclaim", id });
+	change({ op: "assign", id, assignment: { kind: "person", recipient: user.person } }, undefined, user);
+	change({ op: "move", id, stage: "Done" });
+	assert.equal(task.offer, undefined);
+	assert.throws(() => change({ op: "accept", id }, user));
+});
+
+it("reserves the last conversation entry for the current agent reply without dropping prior comments", () => {
+	const { board, task, id, change } = fixture();
+	const comment = { op: "comment", id, text: "A note" } as const;
+	for (let i = 0; i < 198; i++) change(comment);
+	change({ op: "ask", session, id, request: "last", text: "Question" });
+	assert.throws(() => change(comment));
+	apply(board, { session, reply: { id, request: "last", kind: "draft", text: "The result" } }, 46);
+	assert.equal(task.thread?.length, 200);
+	assert.equal(task.thread?.at(-1)?.text, "The result");
+	assert.throws(() => change(comment));
+	change({ op: "move", stage: "Done", id });
 });

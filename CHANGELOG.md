@@ -1,3 +1,15 @@
+## [0.5.0]
+
+**Create · Assign · Start · Discuss · Complete**
+
+- **To do / Doing / Done** replace the four stages. Questions, drafts and session status appear on the ticket. Review is optional.
+- Assign from a card. Choose Unassigned, Me, a person, a project agent or a new session where available. People accept ownership; assigning an agent never sends a message.
+- **Add** or press Enter to save. **Add & start** sends the title and description. Board notes, due dates and attached links stay on the board.
+- Comments, questions, instructions and results stay together on the ticket. No separate brief or draft-saving step.
+- Owners can edit, move, reassign or complete work while waiting. Reassigning or completing rejects late replies; it does not stop the session. A result never publishes or completes the task.
+
+Existing boards, saved drafts, pins and history carry over. Former Review cards appear in Doing. No reinstall or configuration required for followers of `main`.
+
 ## [0.4.1]
 
 - In **smeidu’s choice**, the task-entry box and board cards use the same warm ivory as the sidebar.

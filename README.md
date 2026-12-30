@@ -16,7 +16,7 @@ In **Plugins → Add plugin**, enter this Git source, review it and apply the ch
 git:github.com/smeidu/pi-roam-ux-reframe-overview@main
 ```
 
-A Pi owner installs plugins. The `main` branch lets Pi Roam check for updates. Approve an available update in **Plugins**. For a fixed release instead, use `git:github.com/smeidu/pi-roam-ux-reframe-overview@v0.4.1`. Tested with Pi Roam **1.12.0** and the built-in Coding, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
+A Pi owner installs plugins. The `main` branch lets Pi Roam check for updates. Approve an available update in **Plugins**. For a fixed release instead, use `git:github.com/smeidu/pi-roam-ux-reframe-overview@v0.5.0`. Tested with Pi Roam **1.12.0** and the built-in Coding, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
 
 Already following `main`? Check for updates before adding a source. Do not install a second copy. If your source is pinned to an earlier release, remove the **plugin source** in Plugins, then add the source above. Do not delete the board. Your existing boards stay in their projects; the internal plugin ID is unchanged.
 
@@ -25,34 +25,37 @@ Already following `main`? Check for updates before adding a source. Do not insta
 1. In Coding, click a project name, choose **Overview** under the expanded project, or use **⋯ → Overview**. All three open the project pane, keeping the sidebar on desktop and the drawer on phones. A project with no board still has Overview. The folder icon folds and unfolds the tree.
 2. The **Overview** tab uses the same window header as Chat. **+** beside the tab opens Pi Roam’s New menu for that project. **New Session** beside the project name opens its composer. Both follow your permissions. You can already follow the project’s visible sessions and their live status.
 3. Choose **Create shared board** when you want to share work. The default board is part of the same Overview row. Use **Board settings** for sharing and management. Separately named boards keep their own links. Editors can choose **Pin decision** beside **New Session** and optionally link a source. The decision panel appears only while a decision is pinned. To unpin, choose **Edit**, clear the text and save. Source links don’t grant anyone session access.
-4. Type directly in **What should be done?** The first line is the title. **Shift + Enter** adds a description. Choose **Assign to**, or keep **Me**. Press **Enter** to add your task, offer it to a person or preview an agent message. **+ Details** reveals due date, a web link and board notes.
-5. **Needs you** appears only when there’s something to act on: questions, drafts, handover offers, reviews, unsent messages, failed sessions or due work. Expand it to open the relevant task. **Mine only** includes delegated work you review and incoming offers.
-6. The board has **To do → Working → Review → Done**. **Start** moves your own task to Working without contacting an agent. Drag cards or open a card to move it. **List** keeps the checklist. On phones, tap or swipe between columns. [Phone preview](docs/phone.png)
-7. Expand **Sessions** or **Project activity** below the board. **Mark all seen** updates your personal board mark, not other readers’ marks or any session’s unread status. Activity keeps the last 40 board changes.
+4. **Create.** Type in **What should be done?** The first line is the title. **Shift + Enter** adds a description. Open **+ Details** for a due date, web link or board notes. Press **Enter** or choose **Add** to save without starting an agent.
+5. **Assign.** Use the picker in the composer or on a card you own. Change it at any time, including on a completed ticket. Assignment alone never sends an agent a message.
+6. **Start.** **Start →** moves your own work to **Doing**. For an agent, use **Add & start** or open the ticket and choose **Start agent**. This sends the title and description, plus reply instructions, to the session. Board notes, the separate link and the due date stay on the board.
+7. **Discuss.** Open a ticket. **Comment** posts to the board only. To answer a question or request a revision, write your message and choose **Send to** followed by the session name. Only that message and the reply instructions go to the session. With the box empty, **Send current ticket** sends the current title and description again. Questions and results stay in the conversation without a save step.
+8. **Complete.** Move a ticket to **Done** when you decide it’s finished. Drag cards, use the three stage buttons inside a ticket, or check a box in **List**. On phones, tap or swipe between **To do**, **Doing** and **Done**. [Phone preview](docs/phone.png)
 
-## Assign a task
+[Inline composer](docs/assignment.png) · [Ticket conversation](docs/conversation.png)
 
-- **Me** creates a task you own. You can edit it, move it between stages or use the checklist.
-- **Project agents** lists visible sessions in this project, not a list of models. Choose a session. The lines after the title become the instructions. **Review message** previews the title, instructions and reply routing before any task is created. **Create task & send** saves the task first, then sends the message as you. The separate board notes, attached link and due date stay on the board. If delivery is uncertain, check the session before retrying from the saved task.
-- **Save without sending** keeps an agent task in **To do**. Reopen it to send later or close the brief. Sending moves it to **Working**. Questions appear as **Needs input**; a returned draft moves to **Review**. Saving it does not mark the task done. You remain the reviewer and decide when it’s done.
-- **People** lists others who chose **Make me available for handovers** on this board. **Offer task** creates a task and an offer together. You stay responsible until the recipient accepts. They can decline, or you can withdraw.
+## Who can I assign?
 
-[See the inline composer](docs/assignment.png) · [Review before sending](docs/assignment-review.png)
+- **Me** keeps the task with you. **Unassigned** lets another writer claim it. Until then, the current owner can still manage it.
+- **People** shows other non-viewer people listed by Pi Roam for the board. Group membership isn’t expanded. **Offer task** offers ownership without a separate opt-in list. The recipient can accept or decline. Until they accept, you remain responsible and can edit, withdraw the offer, reassign or finish the task.
+- **Project agents** lists visible sessions in this project, not models. Where permitted, **+ New agent session…** creates a named session using the available session defaults, without starting a run. You retain ownership. A session link or assignment does not grant access.
 
-## Ask Pi on an existing task
+## What needs attention?
 
-Open a task you own, choose a session and describe the requested work, sources and limits. **Prepare message** records a shared brief without sending it. Check **Exact message** before choosing **Send**. This sends your instructions and reply routing information to the session’s main conversation as you. It does not automatically attach the rest of the board or copy transcripts.
+**Needs you** collects questions, drafts, incoming offers, reminders and delivery problems. **Mark reviewed** is optional. **Mine only** includes work you delegated and offers to you. Expand **Sessions** or **Project activity** below the board. **Mark all seen** updates your personal board mark, not someone else’s mark or session status.
 
-The agent can use `smeidu__reframe__overview__board__reply` once per turn to return a question or draft. Answer a question or request a revision with another explicit send. **Save draft to task** stores the text; it does not publish it, hand it over, or mark the task done. If the model doesn’t call the tool, check the session. **Close brief** rejects later replies; use Pi Roam’s session controls to stop actual work. Closing or discarding a brief doesn’t retract messages or undo actions.
+Session activity and failure indicators describe the session, which can also be doing other work. **Awaiting reply** means there is no ticket reply yet, not necessarily that the agent is running. The agent can use `smeidu__reframe__overview__board__reply` once per request to return a question or draft. If delivery is unconfirmed or no reply arrives, check the session before retrying.
 
-**Review the audience before sending.** A session may have a different audience from the board. Briefs and replies are shared content, not private conversation. A prompt is not a sandbox: the session keeps its normal tools, context, model access and costs.
+Editing a ticket doesn’t send an update. Reassigning, completing, taking ownership as an editor or sending a replacement instruction invalidates the previous reply address. **It does not stop a running session.** Use Pi Roam’s session controls to stop actual work. Receiving a reply doesn’t publish anything, transfer ownership or finish the task.
+
+**Review the audience before sending.** A session may have a different audience from the board. Sending uses your session access and posts to the main conversation. The session keeps its normal tools, context, model access and costs. The agent is instructed not to publish or make external changes; a prompt is not a sandbox.
 
 ## Access and storage
 
-- Board permissions use Pi Roam’s ticks. By default people with Viewer can read, Participant can manage their own tasks and offers, and Editor can also pin decisions and recover abandoned tasks. Recovery transfers the task to the editor and closes open briefs and offers.
-- Sending requires session Send access. The worker’s reply tick grants no board read or task editing through this plugin. The server matches the calling session, task and outstanding request. Identity comes from Pi Roam, not a name entered in a form.
-- Anyone with board Read can see board content, including names, session references, notes, brief text and saved drafts. To change access use Pi Roam’s sharing controls. The handover list is opt-in, not a permissions directory.
-- Each board is stored on the Pi, with up to 100 tasks and 100 handover volunteers. Removing a completed task also removes its saved draft; earlier activity labels can remain in the history. Deleting the thing removes its board data. No analytics, external assets or separate service.
+- Board permissions use Pi Roam’s ticks. By default, Viewer can read, Participant can also comment, claim unassigned work and manage their own tickets, and Editor can also pin decisions and recover abandoned tickets.
+- Sending requires session Send access. The worker’s reply tick grants no board read or task editing through this plugin. The server matches the calling session, ticket and outstanding request. Identity comes from Pi Roam, not a name entered in a form.
+- Anyone with board Read can see names, session references, notes and conversations. Use Pi Roam’s sharing controls to change access.
+- Older boards open without a manual migration. Former Review tickets appear in Doing. Saved drafts, old instructions, outstanding replies and pinned decisions carry over. Board notes are not converted into agent instructions.
+- Each board is stored on the Pi, with up to 100 tickets, 200 conversation entries per ticket and the last 40 board activity items. Removing a completed ticket removes its conversation; earlier activity labels can remain. Deleting the board removes its data. No analytics, external assets or separate service.
 
 ## Development
 
@@ -66,7 +69,7 @@ npm test
 
 **Coding integration.** The plugin replaces the `HostedView` component token to show Overview instead of Coding’s default project composer. It uses the host’s view order for other targets. Another plugin replacing that token or the project’s `CodingRailRows` entry can conflict. Pi Roam 1.12 has no child-row slot, so the project line mounts a link into its own expanded Coding list. A custom rail with different markup may omit the shortcut. No project data is created by navigation.
 
-The tests use disposable Pi Roam instances, an isolated browser and a simulated model. They exercise project navigation, the phone drawer, session and document creation, board storage, access checks, handovers, agent tool and review flow. Set `OVERVIEW_SHOTS` to a directory to save test screenshots. `REFRAME_COMPANION` optionally names a trusted local UX-reframe plugin folder for a compatibility run.
+The tests use disposable Pi Roam instances, an isolated browser and a simulated model. They exercise project navigation, the phone drawer, session and document creation, board storage, access checks, human acceptance, agent replies and older boards. Set `OVERVIEW_SHOTS` to a directory to save test screenshots. `REFRAME_COMPANION` optionally names a trusted local UX-reframe plugin folder for a compatibility run.
 
 The board-first layout and the separation of task stages from agent activity were inspired by Armin Ronacher’s [Kanbanestrator design](https://github.com/mitsuhiko/pi-kanban-orchestrator/blob/main/docs/DESIGN.md). Overview uses existing project sessions, without requiring Git or starting an agent when a card moves.
 

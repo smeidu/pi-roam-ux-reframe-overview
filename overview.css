@@ -141,9 +141,7 @@
 	white-space: pre-wrap;
 }
 .ro-pin,
-.ro-brief,
-.ro-empty,
-.ro-saved {
+.ro-empty {
 	--tone: var(--gold);
 	border-inline-start: 3px solid var(--tone);
 	background: color-mix(in srgb, var(--tone) 11%, var(--paper));
@@ -157,18 +155,9 @@
 	font-weight: 550;
 	font-size: 1.12rem;
 }
-.ro-brief {
-	--tone: var(--lilac);
-}
-.ro-brief[data-state="question"] {
-	--tone: var(--coral);
-}
 .ro-empty {
 	--tone: var(--blue);
 	justify-items: start;
-}
-.ro-saved {
-	--tone: var(--green);
 }
 .ro-split {
 	display: grid;
@@ -198,7 +187,7 @@
 .ro-tabs {
 	gap: 0;
 }
-.ro-task button {
+.ro-task > button {
 	width: 100%;
 	text-align: start;
 	display: grid;
@@ -206,10 +195,10 @@
 	padding: 0.85rem;
 	border-color: var(--line);
 }
-.ro-task button[draggable="true"] {
+.ro-task > button[draggable="true"] {
 	cursor: grab;
 }
-.ro-task button strong {
+.ro-task > button strong {
 	font-size: 1rem;
 	font-weight: 550;
 }
@@ -221,6 +210,23 @@
 	color: var(--link);
 	font-size: 0.9rem;
 }
+.ro-task span[data-state]::before {
+	content: "";
+	display: inline-block;
+	width: 0.5rem;
+	height: 0.5rem;
+	margin-inline-end: 0.4rem;
+	border-radius: 50%;
+	background: var(--lilac);
+}
+.ro-task span[data-state="working"]::before {
+	background: var(--green);
+}
+.ro-task span[data-state="question"]::before,
+.ro-task span[data-state="failed"]::before {
+	background: var(--coral);
+}
+.ro-task span[data-state="failed"],
 .ro-task span[data-state="question"] {
 	color: var(--semantic-color-text-negative);
 }
@@ -230,7 +236,7 @@
 .ro-list .ro-task {
 	border-bottom: 1px solid var(--line);
 }
-.ro-list .ro-task button {
+.ro-list .ro-task > button {
 	border: 0;
 	display: flex;
 	align-items: center;
@@ -239,7 +245,7 @@
 .ro-list .ro-task small {
 	margin-inline-start: auto;
 }
-.ro-task input {
+.ro-task input[type="checkbox"] {
 	flex: none;
 	width: 1.2rem;
 	height: 1.2rem;
@@ -248,17 +254,11 @@
 .ro-detail {
 	max-width: 46rem;
 }
-.ro-detail :is(form, fieldset, .ro-dispatch) {
+.ro-detail :is(form, fieldset) {
 	display: grid;
 	gap: 0.85rem;
 	grid-template-columns: minmax(0, 1fr);
 	padding-block: 0.75rem;
-}
-.ro-task .ro-agent {
-	color: var(--ink);
-}
-.ro-dispatch .ro-brief {
-	margin: 0;
 }
 .ro-detail label {
 	display: grid;
@@ -324,7 +324,11 @@
 .ro-capture .ro-note .ro-link {
 	margin-inline-start: 0.6rem;
 }
-.ro-tools label {
+.ro-target {
+	flex-wrap: wrap;
+	max-width: 100%;
+}
+.ro-tools .ro-target {
 	font-size: 0.875rem;
 	display: flex;
 	align-items: center;
@@ -342,8 +346,7 @@
 .ro-tools button {
 	min-height: 2rem;
 }
-.ro-options:not([hidden]),
-.ro-capture .ro-dispatch {
+.ro-options:not([hidden]) {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 0.6rem;
@@ -423,7 +426,7 @@
 }
 .ro-board {
 	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 0.75rem;
 }
 .ro-overview [data-stage] {
@@ -434,10 +437,6 @@
 .ro-overview [data-stage="In progress"],
 .ro-overview [data-column="In progress"] {
 	--stage: var(--gold);
-}
-.ro-overview [data-stage="Review"],
-.ro-overview [data-column="Review"] {
-	--stage: var(--lilac);
 }
 .ro-overview [data-stage="Done"],
 .ro-overview [data-column="Done"] {
@@ -470,30 +469,105 @@
 	margin: 0.1rem 0 0.1rem 0.25rem;
 	border-radius: 50%;
 }
-.ro-board .ro-task:has(.ro-start) {
-	position: relative;
+.ro-board .ro-task {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0;
+	border: 1px solid var(--line);
+	border-radius: 3px;
+	background: var(--ro-card-paper);
 }
-.ro-task:has(.ro-start) small:last-child {
-	padding-inline-end: 4rem;
+.ro-board .ro-task > button {
+	border: 0;
 }
-.ro-overview .ro-task .ro-start,
-.ro-overview .ro-task .ro-start:enabled:hover {
-	position: absolute;
-	inset-inline-end: 0.28rem;
-	bottom: 0.28rem;
-	width: auto;
-	min-height: 1.75rem;
-	padding: 0 0.45rem;
+.ro-overview .ro-board .ro-task > button {
+	padding-bottom: 0.3rem;
+}
+.ro-card-foot {
+	display: flex;
 	align-items: center;
+	justify-content: space-between;
+	gap: 0.4rem;
+	min-width: 0;
+	flex-wrap: wrap;
+}
+.ro-board .ro-card-foot {
+	padding: 0.1rem 0.7rem 0.45rem;
+}
+.ro-list .ro-card-foot {
+	flex: 0 1 11rem;
+}
+.ro-overview .ro-card-foot select {
+	width: auto;
+	min-width: 0;
+	max-width: 100%;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--sub);
+	padding: 0.25rem 0.25rem 0.25rem 0;
 	font-size: 0.88rem;
+}
+.ro-board .ro-card-foot select:hover {
+	border-color: var(--line);
+}
+.ro-overview .ro-card-foot > button {
+	width: auto;
+	font-size: 0.88rem;
+}
+.ro-thread {
+	border-top: 1px solid var(--line);
+	padding-block: 1rem;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.8rem;
+}
+.ro-thread article {
+	padding-block: 0.65rem;
+	border-bottom: 1px solid var(--line);
+}
+.ro-thread article p {
+	margin-top: 0.4rem;
+}
+.ro-thread [data-entry="draft"],
+.ro-thread [data-entry="question"],
+.ro-thread [data-entry="saved"] {
+	padding: 0.8rem;
+	border-inline-start: 3px solid var(--lilac);
+	background: color-mix(in srgb, var(--lilac) 10%, var(--paper));
+}
+.ro-thread [data-entry="question"] {
+	border-inline-start-color: var(--coral);
+}
+.ro-thread [data-entry="saved"] {
+	border-inline-start-color: var(--green);
+}
+.ro-new-agent {
+	min-width: 0;
+	width: 100%;
+	white-space: normal;
+}
+.ro-detail .ro-target select {
+	width: auto;
+	max-width: 100%;
+}
+.ro-overview .ro-thread textarea {
+	min-height: 4.7rem;
+}
+.ro-detail .ro-note {
+	border-left: 2px solid var(--line);
+	padding-inline-start: 0.85rem;
+}
+.ro-thread .ro-row .ro-primary {
+	margin-left: auto;
 }
 .ro-board .ro-none {
 	opacity: 0.75;
 }
-.ro-task[data-needs] button {
+.ro-board .ro-task[data-needs],
+.ro-list .ro-task[data-needs] > button {
 	border-inline-start: 3px solid var(--coral);
 }
-.ro-overview .ro-task button {
+.ro-overview .ro-task > button {
 	padding: 0.72rem;
 	gap: 0.32rem;
 	overflow-wrap: anywhere;
@@ -579,14 +653,36 @@
 	.ro-tools {
 		gap: 0.42rem;
 	}
-	.ro-tools label {
+	.ro-tools .ro-target {
 		gap: 0.25rem;
 	}
 	.ro-tools select {
 		max-width: 29cqw;
 	}
+	.ro-tools:has([data-ro-send]) {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto auto;
+	}
+	.ro-tools:has([data-ro-send]) > button {
+		justify-self: end;
+	}
+	.ro-tools:has([data-ro-send]) > button:first-child {
+		justify-self: start;
+	}
+	.ro-tools:has([data-ro-send]) .ro-target {
+		grid-column: 2 / -1;
+		justify-content: flex-end;
+	}
+	.ro-tools:has([data-ro-send]) select {
+		max-width: min(38cqw, 11rem);
+	}
+	.ro-tools:has([data-ro-send]) > button[type="submit"] {
+		grid-column: 2;
+	}
+	.ro-tools:has([data-ro-send]) > button[data-ro-send] {
+		grid-column: 3;
+	}
 	.ro-tools .ro-primary {
-		margin-inline-start: auto;
 		padding-inline: 0.6rem;
 	}
 	.ro-capture .ro-note .ro-link {

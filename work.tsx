@@ -10,9 +10,10 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import type { SessionStatus } from "@earendil-works/pi-roam/v1/web/sessions";
 import { createContext, type ReactNode, useContext, useRef, useState } from "react";
-import { BriefEditor } from "./brief.tsx";
+import { Assignee, Directory, inFlight, useDirectory } from "./assignment.tsx";
+import { Discussion } from "./brief.tsx";
 import { type Board, type BoardId, BoardRows, type Command, Seen, type Stage } from "./contract.ts";
-import { type Member, type Snapshot, stageLabel, stageOf, type Task } from "./model.ts";
+import { readBoard, type Snapshot, stageLabel, stageOf, type Task } from "./model.ts";
 import { Composer, TaskForm } from "./task-form.tsx";
 
 // Keep the pin action tied to the selected board’s permissions and revision,
@@ -20,16 +21,20 @@ import { Composer, TaskForm } from "./task-form.tsx";
 export const PinTarget = createContext<HTMLSpanElement | null>(null);
 export type Room = { id: SessionId; name: string; status: SessionStatus; reason: string | undefined; href: string };
 export type Change = (command: Command) => Promise<boolean>;
-const stages: Stage[] = ["To do", "In progress", "Review", "Done"];
+const stages: Stage[] = ["To do", "In progress", "Done"];
 const time = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 function session(t: Task, rooms: Room[]) {
-	return rooms.find((r) => r.id === t.brief?.session);
+	return rooms.find((r) => r.id === t.agent);
 }
 function state(t: Task, rooms: Room[]) {
 	if (t.offer) return `Offered to ${t.offer.name}`;
-	if (!t.brief) return t.saved && t.stage !== "Done" ? "Draft saved" : "";
-	if (t.brief.answer) return t.brief.answer.kind === "question" ? "Needs input" : "Draft ready";
-	if (!t.brief.sent) return "Not sent";
+	if (t.stage === "Done") return "";
+	if (t.reviewed) return "";
+	if (t.brief?.answer) return t.brief.answer.kind === "question" ? "Needs input" : "Needs review";
+	if (t.reviewed === false) return "Needs review";
+	if (!t.agent) return "";
+	if (!t.brief) return "Not started";
+	if (!t.brief.sent) return "Delivery unconfirmed";
 	const status = session(t, rooms)?.status;
 	return status === "working"
 		? "Session running"
@@ -37,15 +42,18 @@ function state(t: Task, rooms: Room[]) {
 			? "Session failed"
 			: !status
 				? "Session unavailable"
-				: "Waiting for Pi";
+				: "Awaiting reply";
 }
 function attention(t: Task, me: PersonId, rooms: Room[], today: string) {
-	if (t.stage === "Done") return;
-	if (t.offer) return t.offer.person === me ? "Handover" : undefined;
-	if (t.owner.person !== me) return;
-	if (t.brief) {
-		if (t.brief.answer || !t.brief.sent || session(t, rooms)?.status === "failed") return state(t, rooms);
-	} else if (t.stage === "Review") return "Review";
+	if (t.offer?.person === me) return "Handover";
+	if (t.stage === "Done" || t.owner.person !== me || t.unassigned) return;
+	if (
+		!t.reviewed &&
+		(t.reviewed === false ||
+			t.brief?.answer ||
+			(t.brief && (!t.brief.sent || session(t, rooms)?.status === "failed")))
+	)
+		return state(t, rooms);
 	if (t.due && t.due <= today) return t.due === today ? "Due today" : "Overdue";
 }
 export function Work({
@@ -69,8 +77,9 @@ export function Work({
 	const action = useAction(held);
 	const links = useLinks();
 	const { write, manage } = held.can;
-	const board: Snapshot = JSON.parse(held.data.snapshot);
-	const { tasks, revision, decision, members } = board;
+	const board: Snapshot = readBoard(held.data.snapshot);
+	const { tasks, revision, decision } = board;
+	const directory = useDirectory(workspace, id, me, rooms);
 	const [selected, select] = useState("");
 	const [deliveryError, report] = useState<string>();
 	const [pinAt, startPin] = useState(0);
@@ -79,7 +88,7 @@ export function Work({
 	const [drag, dragging] = useState("");
 	const active = tasks.find((t) => t.id === selected);
 	const source = rooms.find((r) => r.id === decision?.source);
-	const mineOnly = (t: Task) => t.owner.person === me || t.offer?.person === me;
+	const mineOnly = (t: Task) => (!t.unassigned && t.owner.person === me) || t.offer?.person === me;
 	const visible = mine ? tasks.filter(mineOnly) : tasks;
 	const [column, showColumn] = useState<Stage>("To do");
 	const [composer, reset] = useState(0);
@@ -99,9 +108,20 @@ export function Work({
 	const required = new Set(needs.map(({ task }) => task.id));
 	const unread = rooms.filter((r) => r.status === "unread").length;
 	const columns = stages.map((stage) => ({ stage, group: visible.filter((t) => stageOf(t) === stage) }));
-	const joined = members.some((m) => m.person === me);
+
 	const change: Change = async (command) => {
 		if (!write) return false;
+		if (command.op === "move" && command.stage === "Done") {
+			const t = tasks.find((t) => t.id === command.id);
+			if (
+				t &&
+				inFlight(t) &&
+				!window.confirm(
+					"Mark done? This will ignore later replies, not stop the agent. Use the session to stop it.",
+				)
+			)
+				return false;
+		}
 		const result = await action.run((ctx) => write.change({ revision, command }, ctx));
 		return result.kind === "done";
 	};
@@ -163,7 +183,7 @@ export function Work({
 							<TaskDetail
 								task={active}
 								board={id}
-								members={members}
+								moreSessions={moreSessions}
 								change={change}
 								rooms={rooms}
 								edit={!!write}
@@ -182,7 +202,7 @@ export function Work({
 		open("pin");
 	};
 	return (
-		<>
+		<Directory.Provider value={directory}>
 			{detail}
 			{/* Keep the inline draft mounted when a card or decision is opened. */}
 			<div hidden={!!detail}>
@@ -219,10 +239,8 @@ export function Work({
 						key={composer}
 						board={id}
 						change={change}
-						rooms={rooms}
 						moreSessions={moreSessions}
 						revision={revision}
-						people={members.filter((p) => p.person !== me)}
 						pending={action.pending}
 						finish={(stage, task, error) => {
 							reset((n) => n + 1);
@@ -255,7 +273,7 @@ export function Work({
 						))}
 					</details>
 				)}
-				<section className="ro-work" aria-label="Project work">
+				<section data-ro-work={id} className="ro-work" aria-label="Project work">
 					<div className="ro-row">
 						<div className="ro-tabs">
 							<button type="button" aria-pressed={!list} onClick={() => layout(false)}>
@@ -327,7 +345,7 @@ export function Work({
 										{stageLabel(stage)} <small>{group.length}</small>
 									</h4>
 									{group.map((t) => {
-										const can = !!write && me === t.owner.person && !t.offer && !t.brief;
+										const can = !!write && me === t.owner.person;
 										const status = state(t, rooms);
 										return (
 											<div className="ro-task" key={t.id} data-needs={required.has(t.id) ? "" : undefined}>
@@ -360,36 +378,59 @@ export function Work({
 													}}
 												>
 													<strong>{t.title}</strong>
-													{t.note && !t.brief && !list && (
-														<small className="ro-description">{t.note}</small>
+													{(t.description || t.note) && !list && (
+														<small className="ro-description">{t.description || t.note}</small>
 													)}
-													{t.brief && (
-														<span className="ro-agent">
-															Agent: {session(t, rooms)?.name ?? "Unavailable"}
+													{status && (
+														<span
+															data-state={
+																t.brief?.answer?.kind ??
+																(t.brief?.sent ? session(t, rooms)?.status : undefined)
+															}
+														>
+															{status}
 														</span>
 													)}
-													{status && <span data-state={t.brief?.answer?.kind}>{status}</span>}
-													<small>
-														{t.brief && "Reviewer: "}
-														{t.owner.name}
-														{me === t.owner.person ? " (you)" : ""}
-														{t.due && ` · ${t.due}`}
-													</small>
+													{t.due && <small>{t.due}</small>}
 												</button>
-												{!list && can && stage === "To do" && (
-													<button
-														className="ro-start ro-link"
-														type="button"
-														disabled={action.pending}
-														aria-label={`Start ${t.title}`}
-														onClick={async () => {
-															if (await change({ op: "move", stage: "In progress", id: t.id }))
-																showColumn("In progress");
-														}}
-													>
-														Start →
-													</button>
-												)}
+												<div className="ro-card-foot">
+													{can ? (
+														<Assignee task={t} change={change} pending={action.pending} />
+													) : t.unassigned && write ? (
+														<button
+															className="ro-link"
+															type="button"
+															onClick={() =>
+																change({ op: "assign", id: t.id, assignment: { kind: "me" } })
+															}
+														>
+															Claim
+														</button>
+													) : (
+														<small>
+															{t.unassigned ? "Unassigned" : (session(t, rooms)?.name ?? t.owner.name)}
+														</small>
+													)}
+													{!list && can && stage === "To do" && !t.offer && !t.agent && !t.unassigned && (
+														<button
+															className="ro-start ro-link"
+															type="button"
+															disabled={action.pending}
+															aria-label={`Start ${t.title}`}
+															onClick={async () => {
+																if (await change({ op: "move", stage: "In progress", id: t.id }))
+																	showColumn("In progress");
+															}}
+														>
+															Start →
+														</button>
+													)}
+													{!list && can && t.agent && !t.brief && stage !== "Done" && (
+														<button type="button" className="ro-link" onClick={() => open(t.id)}>
+															Open →
+														</button>
+													)}
+												</div>
 											</div>
 										);
 									})}
@@ -411,16 +452,6 @@ export function Work({
 				</details>
 				<Catchup board={board} id={id} me={me} workspace={workspace} />
 				<div className="ro-row ro-footer">
-					{write && (
-						<button
-							type="button"
-							className="ro-link"
-							disabled={action.pending}
-							onClick={() => change({ op: joined ? "leave" : "join" })}
-						>
-							{joined ? "Leave handover list" : "Make me available for handovers"}
-						</button>
-					)}
 					<a
 						className="ro-end"
 						data-ro-settings=""
@@ -430,112 +461,130 @@ export function Work({
 					</a>
 				</div>
 			</div>
-		</>
+		</Directory.Provider>
 	);
 }
 function TaskDetail({
 	task: t,
 	board,
-	members,
 	change,
 	rooms,
 	edit,
 	me,
 	manage,
 	close,
+	moreSessions,
 }: {
 	task: Task;
 	board: BoardId;
-	members: Member[];
 	change: Change;
 	rooms: Room[];
 	edit: boolean;
 	me: PersonId;
 	manage: boolean;
 	close: () => void;
+	moreSessions: ReactNode;
 }) {
 	const [editing, set] = useState(false);
+	const [message, setMessage] = useState("");
 	const mine = edit && t.owner.person === me;
-	const free = mine && !t.offer && !t.brief;
-	if (editing && free) return <TaskForm task={t} change={change} close={() => set(false)} />;
-	const id = t.id;
+	if (editing && mine) return <TaskForm task={t} change={change} close={() => set(false)} />;
+	const id = t.id,
+		room = session(t, rooms);
 	return (
 		<>
-			<h2>{t.title}</h2>
-			<small>
-				{t.brief && "Reviewer: "}
-				{t.owner.name} · {stageLabel(stageOf(t))} {t.due && `· ${t.due}`}
-			</small>
-			{t.note && <p className="ro-text">{t.note}</p>}
-			{t.link && (
-				<a href={t.link} rel="noreferrer" target="_blank">
-					{t.link} ↗
-				</a>
-			)}
-			{free && (
-				<div className="ro-row">
-					{stages.map((stage) => (
+			<div className="ro-row">
+				<h2>{t.title}</h2>
+				{mine && (
+					<button type="button" className="ro-link ro-end" onClick={() => set(true)}>
+						Edit
+					</button>
+				)}
+			</div>
+			{t.description && <p className="ro-text">{t.description}</p>}
+			<div className="ro-row ro-task-state">
+				{mine ? (
+					stages.map((stage) => (
 						<button
 							type="button"
-							aria-pressed={stage === t.stage}
 							key={stage}
-							disabled={stage === t.stage}
+							aria-pressed={stage === stageOf(t)}
+							disabled={stage === stageOf(t)}
 							onClick={() => change({ op: "move", id, stage })}
 						>
 							{stageLabel(stage)}
 						</button>
-					))}
-					<button type="button" className="ro-link" onClick={() => set(true)}>
-						Edit
+					))
+				) : (
+					<small>{stageLabel(stageOf(t))}</small>
+				)}
+				{mine ? (
+					<div className="ro-row ro-target">
+						Assigned to <Assignee task={t} change={change} pending={false} />
+					</div>
+				) : (
+					<small>{t.unassigned ? "Unassigned" : (room?.name ?? t.owner.name)}</small>
+				)}
+				{t.unassigned && !mine && edit && (
+					<button type="button" onClick={() => change({ op: "assign", id, assignment: { kind: "me" } })}>
+						Claim
 					</button>
+				)}
+				{t.due && <small>Due {t.due}</small>}
+			</div>
+			{mine && moreSessions}
+			{t.agent && (
+				<div className="ro-row">
+					<strong>{state(t, rooms)}</strong>
+					{room ? <a href={room.href}>Open {room.name} →</a> : <small>Session not loaded or unavailable.</small>}
 				</div>
 			)}
-			{t.saved && (
-				<section className="ro-saved">
-					<strong>
-						Draft saved by {t.saved.by.name} · {time(t.saved.at)}
-					</strong>
-					<p className="ro-text">{t.saved.text}</p>
-					<small>Not published. Task status is separate.</small>
-				</section>
+			{room?.status === "failed" && inFlight(t) && room.reason && <small>Session: {room.reason}</small>}
+			{inFlight(t) && mine && (
+				<small>
+					Edits stay on the board until you send them. Reassigning or completing this ticket does not stop the
+					session.
+				</small>
 			)}
-			{t.offer ? (
+			{t.offer && (
 				<div className="ro-row">
-					<p>Offered to {t.offer.name}</p>
+					<span>
+						{t.owner.name} offered this to {t.offer.name}
+					</span>
 					{edit && t.offer.person === me && (
 						<button type="button" className="ro-primary" onClick={() => change({ op: "accept", id })}>
-							Accept handover
+							Accept
 						</button>
 					)}
-					{(mine || (edit && t.offer.person === me)) && (
+					{edit && (mine || t.offer.person === me) && (
 						<button type="button" onClick={() => change({ op: "decline", id })}>
 							{mine ? "Withdraw" : "Decline"}
 						</button>
 					)}
 				</div>
-			) : (
-				t.stage !== "Done" && <BriefEditor task={t} board={board} rooms={rooms} change={change} mine={mine} />
 			)}
-			{free && t.stage !== "Done" && (
-				<details>
-					<summary>Hand over</summary>
-					<p>
-						Only people who joined this board’s handover list appear here. You stay responsible until accepted.
-					</p>
-					{members
-						.filter((p) => p.person !== me)
-						.map((p) => (
-							<button
-								type="button"
-								key={p.person}
-								onClick={() => change({ op: "offer", id, recipient: p.person })}
-							>
-								Offer to {p.name}
-							</button>
-						))}
-				</details>
+			{t.note && (
+				<div className="ro-note">
+					<small>Board notes</small>
+					<p className="ro-text">{t.note}</p>
+				</div>
 			)}
-			{free && t.stage === "Done" && (
+			{t.link && (
+				<a href={t.link} rel="noreferrer" target="_blank">
+					{t.link} ↗
+				</a>
+			)}
+			<Discussion
+				text={message}
+				set={setMessage}
+				task={t}
+				rooms={rooms}
+				board={board}
+				change={change}
+				mine={mine}
+				write={edit}
+			/>
+			{mine && t.stage === "Done" && (
 				<details>
 					<summary>Remove completed task</summary>
 					<button
@@ -544,15 +593,15 @@ function TaskDetail({
 							if (await change({ op: "remove", id })) close();
 						}}
 					>
-						Delete task and saved draft
+						Delete task and conversation
 					</button>
 				</details>
 			)}
-			{!mine && manage && (
+			{!mine && manage && !t.unassigned && (
 				<details>
 					<summary>Recover task as editor</summary>
 					<p>
-						Take ownership if the owner is unavailable. This closes outstanding offers and briefs, not active
+						Take ownership if the owner is unavailable. This closes outstanding offers and requests, not active
 						runs.
 					</p>
 					<button type="button" onClick={() => change({ op: "reclaim", id })}>

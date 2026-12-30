@@ -16,7 +16,8 @@ import {
 	testModelProvider,
 	thingsStore,
 } from "@earendil-works/pi-roam/v1/testing";
-import { Board } from "../contract.ts";
+import { Board, type BoardId } from "../contract.ts";
+import type { Snapshot } from "../model.ts";
 import { fixture } from "./fixture.ts";
 
 it("opens a real project in an isolated Pi, persists a board and offers only its own sessions", async (t) => {
@@ -198,8 +199,8 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.settled("[data-pane-group-end] [data-ro-add]");
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "phone.png"));
 		assert.equal(await b.evaluate(`!!document.querySelector('.ro-needs,.ro-fold[open]')`), false);
-		await b.click('[data-column="Review"]');
-		await b.wait(`!!document.querySelector('[data-stage="Review"][data-current]')`);
+		await b.click('[data-column="Done"]');
+		await b.wait(`!!document.querySelector('[data-stage="Done"][data-current]')`);
 		await b.evaluate(
 			`(()=>{const el=document.querySelector('.ro-board');for(const [type,clientX] of [['touchstart',70],['touchend',220]]){const touch=new Touch({identifier:1,target:el,clientX,clientY:120});el.dispatchEvent(new TouchEvent(type,{bubbles:true,touches:type==='touchstart'?[touch]:[],changedTouches:[touch]}))}})()`,
 		);
@@ -214,22 +215,38 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.click(".ro-tabs button");
 		await b.settled(".ro-board .ro-task button");
 		await b.click(".ro-task button");
-		await b.settled(".ro-brief textarea");
-		await b.type(".ro-brief textarea", "Draft one sentence.");
-		await b.click(".ro-brief button[type=submit]");
-		await b.settled(".ro-dispatch .ro-primary");
-		const message = await b.evaluate<string>('document.querySelector(".ro-dispatch .ro-text").textContent');
-		const target = JSON.parse(message.slice(message.indexOf("{"), message.lastIndexOf("}") + 1));
-		assert.equal(target.reply.kind, "draft");
-		await b.click(".ro-dispatch .ro-primary");
-		await b.wait('document.querySelector(".ro-dispatch output")');
-		await b.wait('!document.querySelector(".ro-detail fieldset").disabled');
+		const board = await b.evaluate<BoardId>(`document.querySelector('[data-ro-work]').dataset.roWork`);
+		await b.settled(".ro-detail select[name=assignee]");
+		await b.evaluate(
+			`(()=>{const s=document.querySelector('.ro-detail select[name=assignee]');s.value='agent:${room}';s.dispatchEvent(new Event('change',{bubbles:true}))})()`,
+		);
+		await b.settled(".ro-thread [data-ro-send]");
+		await b.wait(`!document.querySelector('.ro-thread textarea').matches(':disabled')`);
+		await b.settled(".ro-thread textarea");
+		await b.type(".ro-thread textarea", "Draft one sentence.");
+		await b.wait(`document.querySelector('.ro-thread [data-ro-send]')?.innerText.includes('Send to')`);
+		await b.settled(".ro-thread [data-ro-send]");
+		await b.click(".ro-thread [data-ro-send]");
+		await b.wait(`document.querySelector('.ro-thread [data-entry=instruction]')?.innerText.includes('Sent to')`);
+		const target = await server.host.root(
+			async (c) => {
+				const ref = withTicks(await c.get(Board.contract, { workspace: project, thing: board }), "read");
+				assert(ref);
+				const data: Snapshot = JSON.parse(ref.snapshot.value);
+				const task = data.tasks[0];
+				assert(task?.brief?.sent);
+				assert.match(task.brief.instruction, /Draft one sentence/);
+				return { board, reply: { id: task.id, request: task.brief.request, kind: "draft" as const } };
+			},
+			ctx,
+			{ principal: page.as },
+		);
 		await b.size({ ...DESKTOP, height: 1080 });
 		await b.reload();
-		await b.wait('document.querySelector(".ro-task")?.innerText.includes("Waiting for Pi")');
+		await b.wait('document.querySelector(".ro-task")?.innerText.includes("Awaiting reply")');
 		for (const [title, stage] of [
 			["Check trail distances", 2],
-			["Collect route notes", 4],
+			["Collect route notes", 3],
 		] as const) {
 			await b.click("[data-new-task]");
 			await b.settled("textarea[name=capture]");
@@ -237,7 +254,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 			await b.click("[data-ro-task-form] .ro-primary");
 			await b.wait(`document.querySelector('.ro-task button')?.innerText.includes('${title}')`);
 			await b.click(".ro-task button");
-			const button = `.ro-detail fieldset > .ro-row button:nth-child(${stage})`;
+			const button = `.ro-task-state > button:nth-child(${stage})`;
 			await b.settled(button);
 			await b.click(button);
 			await b.wait(`document.querySelector('${button}')?.getAttribute('aria-pressed')==='true'`);
@@ -262,8 +279,8 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 			{ principal: { kind: "worker", session: sessionOf(room) } },
 		);
 		await b.settled(".ro-log summary");
-		await b.wait(`document.querySelector('.ro-needs')?.innerText.includes('Draft ready')`);
-		assert.match(await b.text('[data-stage="Review"] .ro-task'), /Proofread/);
+		await b.wait(`document.querySelector('.ro-needs')?.innerText.includes('Needs review')`);
+		assert.match(await b.text('[data-stage="In progress"]'), /Proofread/);
 		assert.equal(await b.evaluate(`!!document.querySelector('.ro-fold[open]')`), false);
 		await b.click(".ro-session-fold summary");
 		await b.settled(".ro-session-fold a");
@@ -290,7 +307,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.wait(
 			`document.querySelector('[data-stage="In progress"]')?.innerText.includes('Confirm the meeting point')`,
 		);
-		assert.equal(await b.evaluate(`!!document.querySelector('[data-stage="In progress"] .ro-agent')`), false);
+		assert.equal(await b.evaluate(`document.querySelectorAll('[data-stage="In progress"] .ro-task').length`), 3);
 		await b.click(".ro-log summary");
 		await b.settled(".ro-log .ro-end");
 		assert.match(await b.text(".ro-log"), /Since you left/);
@@ -308,14 +325,24 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.click(".ro-needs summary");
 		await b.settled(".ro-attention");
 		await b.click(".ro-attention");
-		await b.settled(".ro-brief .ro-primary");
-		await b.click(".ro-brief .ro-primary");
-		await b.settled(".ro-saved");
-		assert.match(await b.text(".ro-saved"), /two kilometres/);
+		await b.settled("[data-entry=draft]");
+		assert.match(await b.text("[data-entry=draft]"), /two kilometres/);
+		await b.type(".ro-thread textarea", "Looks good.");
+		await b.click(".ro-detail h2 + button");
+		await b.settled(".ro-detail form [name=title]");
+		await b.type(".ro-detail form [name=description]", "Check spelling.");
+		await b.click(".ro-detail form [type=submit]");
+		await b.settled(".ro-thread textarea");
+		assert.equal(await b.evaluate(`document.querySelector('.ro-thread textarea').value`), "Looks good.");
+		await b.click(".ro-thread .ro-row button");
+		await b.settled("[data-entry=comment]");
+		await b.settled(".ro-thread [data-ro-send]");
+		await b.wait(`document.querySelector('[data-entry=comment]').innerText.includes('Looks good.')`);
+		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "conversation.png"));
+		await b.click(".ro-task-state > button:nth-child(3)");
+		await b.wait(`document.querySelector('.ro-task-state > button:nth-child(3)').disabled`);
 		await b.click(".ro-detail > button");
-		await b.wait(
-			`Array.from(document.querySelectorAll('[data-stage="Review"] .ro-task')).some(t=>t.innerText.includes('Draft saved'))`,
-		);
+		await b.wait(`document.querySelector('[data-stage="Done"]').innerText.includes('Proofread')`);
 		assert.equal(await b.evaluate(`document.querySelector('[data-new-task]').value`), "Unfinished title");
 		assert.match(await b.text(".ro-pin"), /Hold publication/);
 		await b.click(".ro-pin button");
@@ -390,8 +417,27 @@ it("shows an empty project to a viewer without offering creation", async (t) => 
 			await b.evaluate(`!!document.querySelector('[data-ro-new-session],[data-ro-add],[data-create-board]')`),
 			false,
 		);
-		await store.make({ workspace: project, kind: Board.name, name: "Overview", input: {}, by }, ctx);
+		const thing = await store.make({ workspace: project, kind: Board.name, name: "Overview", input: {}, by }, ctx);
 		await b.settled(".ro-work");
+		const editor = await person(server, { name: "Author", in: [store.pi] }, ctx);
+		await server.host.root(
+			async (c) => {
+				const ref = withTicks(await c.get(Board.contract, { workspace: project, thing }), "write");
+				assert(ref);
+				await ref.change({ revision: 0, command: { op: "add", title: "Review", note: "", due: "" } }, c);
+			},
+			ctx,
+			{ principal: editor },
+		);
+		await b.settled(".ro-task > button");
+		assert.equal(await b.evaluate(`!!document.querySelector('.ro-card-foot select')`), false);
+		await b.click(".ro-task > button");
+		await b.settled(".ro-thread");
+		assert.equal(
+			await b.evaluate(`!!document.querySelector('.ro-detail fieldset :is(button,input,textarea,select)')`),
+			false,
+		);
+		await b.click(".ro-detail>button");
 		assert.equal(await b.evaluate(`!!document.querySelector('.ro-pin,[data-ro-pin],[data-new-task]')`), false);
 		assert.deepEqual(b.errors, []);
 	} finally {
@@ -399,7 +445,7 @@ it("shows an empty project to a viewer without offering creation", async (t) => 
 	}
 });
 
-it("assigns during creation: review, save for later, send a project brief and offer a handover", async (t) => {
+it("distinguishes assignment from explicit start, human acceptance and new sessions", async (t) => {
 	const { source, dir } = await fixture(t);
 	const page = await openPage(
 		{
@@ -419,7 +465,7 @@ it("assigns during creation: review, save for later, send a project brief and of
 		const store = await thingsStore(server.host, ctx);
 		const provider = await testModelProvider(
 			server,
-			{ workspace: store.pi, by: page.as, script: ["Message received."] },
+			{ workspace: store.pi, by: page.as, script: ["Message received.", "Follow-up received."] },
 			ctx,
 		);
 		const by = { kind: "plugin" as const, plugin: ids.plugin("test.maker") };
@@ -437,16 +483,18 @@ it("assigns during creation: review, save for later, send a project brief and of
 			ctx,
 		);
 		const thing = await store.make({ workspace: project, kind: Board.name, name: "Overview", input: {}, by }, ctx);
-		const other = await person(server, { name: "Reviewer", in: [store.pi] }, ctx);
-		await server.host.root(
-			async (c) => {
-				const ref = withTicks(await c.get(Board.contract, { workspace: project, thing }), "write");
-				assert(ref);
-				await ref.change({ revision: 0, command: { op: "join" } }, c);
-			},
-			ctx,
-			{ principal: other },
-		);
+		const other = await person(server, { name: "Reviewer", role: "participant", in: [store.pi] }, ctx);
+		const reader = await person(server, { name: "Observer", role: "viewer", in: [store.pi] }, ctx);
+		const snapshot = () =>
+			server.host.root(
+				async (c) => {
+					const ref = withTicks(await c.get(Board.contract, { workspace: project, thing }), "read");
+					assert(ref);
+					return JSON.parse(ref.snapshot.value) as Snapshot;
+				},
+				ctx,
+				{ principal: other },
+			);
 		const count = async (n: number) =>
 			server.host.root(
 				async (c) => {
@@ -462,18 +510,26 @@ it("assigns during creation: review, save for later, send a project brief and of
 			await b.settled("[data-new-task]");
 			await b.click("[data-new-task]");
 			await b.settled("select[name=assignee]");
-			assert.deepEqual(
-				await b.evaluate(`Array.from(document.querySelector('[name=assignee]').options,o=>o.textContent)`),
-				["Me", "Research", "Reviewer"],
+			const opts = await b.evaluate<string[]>(
+				`Array.from(document.querySelector('form [name=assignee]').options,o=>o.textContent)`,
+			);
+			assert(
+				opts.includes("Me") &&
+					opts.includes("Unassigned") &&
+					opts.includes("Research") &&
+					opts.includes("Reviewer") &&
+					!opts.includes("Observer") &&
+					!opts.includes("Outside the project"),
+				JSON.stringify(opts),
 			);
 			await b.type("textarea[name=capture]", title);
 			await b.evaluate(
 				`(()=>{const s=document.querySelector('[name=assignee]');s.value=Array.from(s.options).find(o=>o.textContent==='${label}').value;s.dispatchEvent(new Event('change',{bubbles:true}))})()`,
 			);
 		};
-		const submit = "[data-ro-task-form] .ro-primary";
+		const submit = "[data-ro-task-form] button[type=submit]";
 		await choose("Compare two routes", "Research");
-		await b.settled("[data-ro-later]");
+		await b.settled("[data-ro-send]");
 		await b.click(".ro-tools .ro-link");
 		await b.type("[name=note]", "Discuss the options at our next review.");
 		await b.type("[name=link]", "https://example.org/route");
@@ -481,51 +537,66 @@ it("assigns during creation: review, save for later, send a project brief and of
 			`(()=>{const e=document.querySelector('[data-new-task]');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'Compare two routes\\nSummarize the trade-offs and flag missing information.');e.dispatchEvent(new Event('input',{bubbles:true}))})()`,
 		);
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "assignment.png"));
-		await b.click(submit);
-		await b.settled("[data-ro-send]");
 		await count(0);
-		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "assignment-review.png"));
-		assert.match(await b.text("[data-ro-preview]"), /Compare two routes/);
-		const message = await b.evaluate<string>(`document.querySelector('.ro-dispatch details .ro-text').textContent`);
-		assert.match(message, /trade-offs/);
-		assert.doesNotMatch(message, /Discuss the options|example\.org/);
-		await b.click(".ro-dispatch .ro-link");
-		await b.settled("[data-ro-later]");
-		assert.equal(
-			await b.evaluate(`document.querySelector('[name=note]').value`),
-			"Discuss the options at our next review.",
-		);
-		await b.click("[data-ro-later]");
-		await b.wait(`document.querySelector('.ro-task')?.innerText.includes('Not sent')`);
+		await b.click("[data-new-task]");
+		await b.enter(); // Enter saves, never starts a session
+		await b.wait(`document.querySelector('.ro-task')?.innerText.includes('Not started')`);
+		const initial = (await snapshot()).tasks[0];
+		assert(initial?.agent);
+		assert.equal(initial.brief, undefined);
+		assert.equal(initial.thread?.length, 0);
+		assert.match(initial.description ?? "", /trade-offs/);
 		await b.reload();
-		await b.settled(".ro-agent");
-		assert.match(await b.text(".ro-task"), /Not sent/);
+		await b.settled(".ro-task button");
+		assert.match(await b.text(".ro-task"), /Not started/);
 		await count(1);
 		await b.click(".ro-task button");
 		await b.settled('.ro-detail a[href="https://example.org/route"]');
-		await b.click(".ro-detail > button");
+		await b.click(".ro-detail>button");
+		await b.settled(".ro-card-foot select");
+		// Reassign in place; the existing ticket and its notes remain, no run starts.
+		const pick = async (sel: string, value: string) =>
+			b.evaluate(
+				`(()=>{const s=document.querySelector('${sel}');s.value='${value}';s.dispatchEvent(new Event('change',{bubbles:true}))})()`,
+			);
+		await pick(".ro-card-foot select", "unassigned");
+		await b.wait(
+			`document.querySelector('.ro-card-foot select').value==='unassigned' && !document.querySelector('.ro-card-foot select').disabled`,
+		);
+		await b.wait(`!document.querySelector('.ro-task').innerText.includes('Not started')`);
+		assert.equal((await snapshot()).tasks[0]?.unassigned, true);
+		await pick(".ro-card-foot select", `agent:${room}`);
+		await b.wait(`document.querySelector('.ro-task').innerText.includes('Not started')`);
+		assert.equal((await snapshot()).tasks[0]?.brief, undefined);
+
 		await b.size(PHONE);
 		await b.settled("[data-pane-chip=overview]");
 		await choose("Check the trail length", "Research");
-		await b.settled("[data-ro-later]");
+		await b.settled("[data-ro-send]");
 
 		assert(
 			await b.evaluate(
 				`document.querySelector('.ro-overview').scrollWidth<=document.querySelector('.ro-overview').clientWidth`,
 			),
 		);
+		assert(await b.evaluate(`document.querySelector('.ro-tools select').clientWidth>=90`));
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "assignment-phone.png"));
-		await b.click(submit);
-		await b.settled("[data-ro-send]");
-		await count(1);
-		const exact = await b.evaluate<string>(`document.querySelector('.ro-dispatch details .ro-text').textContent`);
-		const target = JSON.parse(exact.slice(exact.indexOf("{"), exact.lastIndexOf("}") + 1));
+		await b.size({ ...PHONE, width: 320 });
+		await b.wait(`document.querySelector('.ro-overview').clientWidth<=320`);
+		assert(
+			await b.evaluate(
+				`document.querySelector('.ro-overview').scrollWidth<=document.querySelector('.ro-overview').clientWidth`,
+			),
+		);
 		await b.click("[data-ro-send]");
 		const progress = '[data-stage="In progress"] .ro-task';
-		await b.wait(`document.querySelector('${progress}')?.innerText.includes('Waiting for Pi')`);
+		await b.wait(`document.querySelector('${progress}')?.innerText.includes('Awaiting reply')`);
 		await count(2);
-		assert.match(await b.text(progress), /Reviewer: Editor/);
-		assert.match(await b.text(progress), /Research/);
+		const sent = (await snapshot()).tasks[0];
+		assert(sent?.brief?.sent);
+		assert.equal(sent.brief.session, room);
+		assert.equal(sent.brief.instruction, "Check the trail length");
+		const target = { reply: { id: sent.id, request: sent.brief.request } };
 		await server.host.root(
 			async (c) => {
 				const ref = withTicks(await c.get(Board.contract, { workspace: room, thing }), "respond");
@@ -536,6 +607,29 @@ it("assigns during creation: review, save for later, send a project brief and of
 			{ principal: { kind: "worker", session: sessionOf(room) } },
 		);
 		await b.wait(`document.querySelector('${progress}')?.innerText.includes('Needs input')`);
+		await b.click(`${progress} > button`);
+		await b.settled("[data-entry=question]");
+		await b.wait(`!!document.querySelector('.ro-thread [data-ro-send]')`);
+		await b.evaluate(`document.querySelector('.ro-thread textarea').scrollIntoView({block:'center'})`);
+		await b.type(".ro-thread textarea", "Yes, please.");
+		await b.wait(`document.querySelector('.ro-thread [data-ro-send]').innerText.includes('Send to')`);
+		await b.settled(".ro-thread [data-ro-send]");
+		await b.click(".ro-thread [data-ro-send]");
+		await b.wait(
+			`Array.from(document.querySelectorAll('[data-entry=instruction]')).filter(e=>e.innerText.includes('Sent to')).length===2`,
+		);
+		assert.deepEqual(
+			(await snapshot()).tasks[0]?.thread?.map((e) => e.text),
+			["Check the trail length", "Include walking time?", "Yes, please."],
+		);
+		await b.evaluate(`document.querySelector('.ro-detail > button').scrollIntoView()`);
+		await b.settled(".ro-detail > button");
+		assert(
+			await b.evaluate(
+				`document.querySelector('.ro-overview').scrollWidth<=document.querySelector('.ro-overview').clientWidth`,
+			),
+		);
+		await b.click(".ro-detail > button");
 		await b.size(DESKTOP);
 		await b.settled("[data-pane-tab=overview]");
 		await choose("Review distances", "Reviewer");
@@ -543,6 +637,22 @@ it("assigns during creation: review, save for later, send a project brief and of
 		await b.click(submit);
 		await b.wait(`document.querySelector('.ro-task')?.innerText.includes('Offered to Reviewer')`);
 		await count(3);
+		const offer = (await snapshot()).tasks[0];
+		assert(offer?.offer?.person === other.person);
+		await server.host.root(
+			async (c) => {
+				const ref = withTicks(await c.get(Board.contract, { workspace: project, thing }), "write");
+				assert(ref);
+				await ref.change(
+					{ revision: JSON.parse(ref.snapshot.value).revision, command: { op: "accept", id: offer.id } },
+					c,
+				);
+			},
+			ctx,
+			{ principal: other },
+		);
+		assert.equal((await snapshot()).tasks[0]?.owner.person, other.person);
+		await b.wait(`!document.querySelector('.ro-task').innerText.includes('Offered to Reviewer')`);
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "assignment-board.png"));
 		// A project with more than one selection page can reach older sessions
 		// from the form without losing work or falling back to a different target.
@@ -558,9 +668,31 @@ it("assigns during creation: review, save for later, send a project brief and of
 		await b.type("textarea[name=capture]", "Still editing");
 		await b.settled("form [data-ro-load-sessions]");
 		await b.click("form [data-ro-load-sessions]");
-		await b.wait(`document.querySelectorAll('select[name=assignee] option').length===54`);
+		await b.wait(`document.querySelectorAll('form select[name=assignee] option[value^="agent:"]').length===52`);
 		assert.equal(await b.evaluate(`document.querySelector('[name=capture]').value`), "Still editing");
-		assert.equal(await b.evaluate(`document.querySelector('[name=assignee]').value`), "");
+		assert.equal(await b.evaluate(`document.querySelector('[name=assignee]').value`), "me");
+		await pick("form [name=assignee]", "new");
+		await b.settled(".ro-new-agent input");
+		await b.type(".ro-new-agent input", "Fresh research");
+		await b.wait(`!document.querySelector('.ro-new-agent button').disabled`);
+		await b.click(".ro-new-agent button");
+		await b.wait(`document.querySelector('form [name=assignee]').selectedOptions[0].textContent==='Fresh research'`);
+		assert.equal(await b.evaluate(`document.querySelector('[name=capture]').value`), "Still editing");
+		await count(3);
+		// A participant can offer their own work, but not to a viewer even with a forged command.
+		await server.host.root(
+			async (c) => {
+				const ref = withTicks(await c.get(Board.contract, { workspace: project, thing }), "write");
+				assert(ref);
+				const revision = JSON.parse(ref.snapshot.value).revision;
+				const command = { op: "offer" as const, id: offer.id, recipient: reader.person };
+				await assert.rejects(ref.change({ revision, command }, c));
+				await ref.change({ revision, command: { ...command, recipient: offer.owner.person } }, c);
+			},
+			ctx,
+			{ principal: other },
+		);
+		assert.equal((await snapshot()).tasks[0]?.offer?.person, offer.owner.person);
 		assert.deepEqual(b.errors, []);
 	} finally {
 		await page.close(ctx);
