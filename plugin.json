@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "smeidu.reframe.overview",
-	"version": "0.5.2",
+	"version": "0.5.3",
 	"title": "UX-reframe · Overview",
 	"description": "A Pi Roam project board with pinned decisions, live sessions and shared tickets for people and agents.",
 	"requires": ["pi.coding", "pi.sessions", "pi.harness", "pi.layout", "pi.things"],

@@ -527,9 +527,22 @@ it("distinguishes assignment from explicit start, human acceptance and new sessi
 				`(()=>{const s=document.querySelector('[name=assignee]');s.value=Array.from(s.options).find(o=>o.textContent==='${label}').value;s.dispatchEvent(new Event('change',{bubbles:true}))})()`,
 			);
 		};
+		const checkChevron = async () => {
+			const select = await b.box(".ro-tools .ro-assignee select");
+			const icon = await b.box(".ro-tools .ro-assignee svg");
+			const gap = select.x + select.width - icon.x - icon.width;
+			assert(gap >= 5 && gap <= 8, `chevron inset: ${gap}`);
+			assert(Math.abs(select.y + select.height / 2 - icon.y - icon.height / 2) < 1);
+			assert(
+				await b.evaluate(
+					`(()=>{const s=document.querySelector('.ro-tools .ro-assignee select');const css=getComputedStyle(s);return css.appearance==='none'&&parseFloat(css.paddingInlineEnd)>${gap + icon.width}&&document.elementFromPoint(${icon.x + icon.width / 2},${icon.y + icon.height / 2})===s})()`,
+				),
+			);
+		};
 		const submit = "[data-ro-task-form] button[type=submit]";
 		await choose("Compare two routes", "Research");
 		await b.settled("[data-ro-send]");
+		await checkChevron();
 		await b.click(".ro-tools .ro-link");
 		await b.settled(".ro-options [name=due]");
 		assert.deepEqual(await b.evaluate(`Array.from(document.querySelectorAll('.ro-options [name]'),el=>el.name)`), [
@@ -584,6 +597,7 @@ it("distinguishes assignment from explicit start, human acceptance and new sessi
 				`document.querySelector('.ro-overview').scrollWidth<=document.querySelector('.ro-overview').clientWidth`,
 			),
 		);
+		await checkChevron();
 		assert(await b.evaluate(`document.querySelector('.ro-tools select').clientWidth>=90`));
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "assignment-phone.png"));
 		await b.size({ ...PHONE, width: 320 });

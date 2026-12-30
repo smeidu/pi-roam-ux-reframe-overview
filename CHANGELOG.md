@@ -1,3 +1,7 @@
+## [0.5.3]
+
+- Centered the assignment chevron and gave it the same visual inset as the label. The entire native dropdown remains clickable, including the chevron.
+
 ## [0.5.2]
 
 - Removed the Board notes field from task creation and editing. **Details** now contains only **Due date** and **Attach link**.

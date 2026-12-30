@@ -1,6 +1,6 @@
 import { mayMake, type PersonId, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { ErrorLine, useAction, usePeople, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import { ErrorLine, KeyboardArrowDownIcon, useAction, usePeople, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { firstOffered, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { useNearestDefaults } from "@earendil-works/pi-roam/v1/web/sessions";
 import { createContext, useContext, useState } from "react";
@@ -108,48 +108,51 @@ export function Picker({
 		(value.kind === "person" && !people.some((p) => p.person === value.recipient));
 	return (
 		<>
-			<select
-				name="assignee"
-				aria-label={label}
-				disabled={disabled || adding}
-				value={code(value)}
-				onChange={(e) => {
-					const to = e.target.value;
-					const room = rooms.find((r) => `agent:${r.id}` === to);
-					const person = people.find((p) => `person:${p.person}` === to);
-					if (to === "new") show(true);
-					else if (room) choose({ kind: "agent", session: room.id });
-					else if (person) choose({ kind: "person", recipient: person.person });
-					else if (to === "me" || to === "unassigned") choose({ kind: to });
-				}}
-			>
-				<option value="me">Me</option>
-				<option value="unassigned">Unassigned</option>
-				{missing && (
-					<option disabled value={code(value)}>
-						{offered ?? "Unavailable"}
-					</option>
-				)}
-				{!!people.length && (
-					<optgroup label="People · offer task">
-						{people.map((p) => (
-							<option key={p.person} value={`person:${p.person}`}>
-								{p.name}
-							</option>
-						))}
-					</optgroup>
-				)}
-				{(!!rooms.length || make) && (
-					<optgroup label="Project agents">
-						{rooms.map((r) => (
-							<option key={r.id} value={`agent:${r.id}`}>
-								{r.name}
-							</option>
-						))}
-						{make && <option value="new">+ New agent session…</option>}
-					</optgroup>
-				)}
-			</select>
+			<div className="ro-assignee">
+				<select
+					name="assignee"
+					aria-label={label}
+					disabled={disabled || adding}
+					value={code(value)}
+					onChange={(e) => {
+						const to = e.target.value;
+						const room = rooms.find((r) => `agent:${r.id}` === to);
+						const person = people.find((p) => `person:${p.person}` === to);
+						if (to === "new") show(true);
+						else if (room) choose({ kind: "agent", session: room.id });
+						else if (person) choose({ kind: "person", recipient: person.person });
+						else if (to === "me" || to === "unassigned") choose({ kind: to });
+					}}
+				>
+					<option value="me">Me</option>
+					<option value="unassigned">Unassigned</option>
+					{missing && (
+						<option disabled value={code(value)}>
+							{offered ?? "Unavailable"}
+						</option>
+					)}
+					{!!people.length && (
+						<optgroup label="People · offer task">
+							{people.map((p) => (
+								<option key={p.person} value={`person:${p.person}`}>
+									{p.name}
+								</option>
+							))}
+						</optgroup>
+					)}
+					{(!!rooms.length || make) && (
+						<optgroup label="Project agents">
+							{rooms.map((r) => (
+								<option key={r.id} value={`agent:${r.id}`}>
+									{r.name}
+								</option>
+							))}
+							{make && <option value="new">+ New agent session…</option>}
+						</optgroup>
+					)}
+				</select>
+				<KeyboardArrowDownIcon aria-hidden="true" />
+			</div>
 			{adding && (
 				<NewSession
 					cancel={() => show(false)}
