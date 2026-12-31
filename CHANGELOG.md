@@ -1,3 +1,9 @@
+## [0.9.1]
+
+- **Update me** keeps the time picker simple. The optional **Since** choice shows a real date and time. Pending tasks stay on Briefing and Board, not in the update form.
+- Choose **Model for all included sessions** by provider and model name. The model summarizes the selected project sources together; choosing it never limits the summary to a single session.
+- A model used by multiple sessions appears once. You can change where usage is recorded without changing the source selection. No extra access is granted and no model call is made until **Generate private briefing**.
+
 ## [0.9.0]
 
 - **Update me** can now review completed assistant replies across the project, even without a shared board. It defaults to the last seven days. The model session selects the provider, not the scope of work.

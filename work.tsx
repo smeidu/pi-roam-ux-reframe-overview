@@ -184,7 +184,6 @@ export function Work({
 				<ErrorLine text={deliveryError} />
 				{selected === "update" ? (
 					<Update
-						needs={needs.map(({ task, reason }) => ({ id: task.id, title: task.title, reason }))}
 						change={write ? change : undefined}
 						pending={action.pending}
 						workspace={workspace}

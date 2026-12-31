@@ -1448,13 +1448,6 @@
 .ro-update [data-ro-source]:focus {
 	background: color-mix(in srgb, var(--gold) 12%, transparent);
 }
-.ro-next {
-	border-inline-start: 3px solid var(--coral);
-	padding-inline-start: 0.85rem;
-}
-.ro-next button {
-	text-align: start;
-}
 .ro-board .ro-cover {
 	height: auto;
 	max-height: 8.5rem;
@@ -1467,10 +1460,12 @@
 	justify-self: stretch;
 	min-width: 0;
 }
-.ro-ai > label {
+.ro-ai > label,
+.ro-ai .ro-usage label {
 	display: grid;
 	gap: 0.3rem;
 }
+.ro-usage summary,
 .ro-evidence summary {
 	cursor: pointer;
 	color: var(--link);
@@ -1480,7 +1475,6 @@
 	border-block: 1px solid var(--line);
 }
 .ro-evidence [data-ro-source],
-.ro-terms,
 [data-ro-summary] section {
 	margin-top: 0.7rem;
 }

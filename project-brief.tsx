@@ -2,20 +2,21 @@ import { type Context, type SessionId, sessionOf, type WorkspaceId, withCancel }
 import { ROOT_MAIN } from "@earendil-works/pi-roam/v1/sessions";
 import { useAction, useHeld, useLinks, useSelection } from "@earendil-works/pi-roam/v1/web";
 import { useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useSessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type BoardData, packet, parseSummary, type SummaryLine, sections } from "./briefing.ts";
 import { Digest, type EvidencePage, SessionEvidence, Sessions } from "./contract.ts";
 import { time } from "./team.tsx";
 
 type SessionRow = { id: SessionId; name: string; href: string; latest: unknown; main: unknown };
-type Props = { data: BoardData; from: number | undefined; workspace: WorkspaceId };
+type Props = { data: BoardData; from: number; workspace: WorkspaceId };
 // Selecting a model is independent of the set of sessions whose work we read.
 export function ProjectBrief({ data, from, workspace }: Props) {
 	const list = useSelection(Sessions, { workspace });
 	const links = useLinks();
 	const [scan, start] = useState<number>();
 	const [boardOnly, only] = useState(false);
-	const [selected, pick] = useState("");
+
 	const rooms: SessionRow[] =
 		list.kind === "ready"
 			? list.rows
@@ -28,7 +29,7 @@ export function ProjectBrief({ data, from, workspace }: Props) {
 					}))
 					.sort((a, b) => a.id.localeCompare(b.id))
 			: [];
-	const model = rooms.find((r) => r.id === selected);
+
 	const loading = list.kind === "ready" && list.moreAfter;
 	return (
 		<section className="ro-ai">
@@ -48,7 +49,9 @@ export function ProjectBrief({ data, from, workspace }: Props) {
 					</button>
 				)}
 			</div>
-			{!scan && !boardOnly && <p>Review progress, outcomes and open questions across project sessions.</p>}
+			{!scan && !boardOnly && (
+				<p>One model summarizes progress, outcomes and open questions across all accessible project sessions.</p>
+			)}
 			{list.kind !== "ready" ? (
 				<small>{list.kind === "loading" ? "Finding sessions…" : "Project sessions unavailable."}</small>
 			) : (
@@ -60,7 +63,7 @@ export function ProjectBrief({ data, from, workspace }: Props) {
 									type="button"
 									data-ro-scan=""
 									className="ro-primary"
-									disabled={from === undefined || !rooms.length}
+									disabled={!rooms.length}
 									onClick={() => start(Date.now())}
 								>
 									Review {loading ? "all" : rooms.length} project session
@@ -72,46 +75,22 @@ export function ProjectBrief({ data, from, workspace }: Props) {
 									</button>
 								)}
 							</div>
-							<small>
-								{from === undefined
-									? "That board marker has no available timestamp. Choose a dated period for sessions."
-									: "No AI yet. Reads the main conversation of each visible session. You can exclude sessions before generating."}
-							</small>
+							<small>No AI call yet. Check the reply excerpts and exclude sessions before generating.</small>
 						</>
 					) : boardOnly ? (
-						<strong>Board only</strong>
+						<strong>Board activity only</strong>
 					) : null}
 					{loading && (scan !== undefined || boardOnly) ? <LoadPage key={rooms.length} more={list.more} /> : null}
-					{!loading && (boardOnly || scan !== undefined) && (
-						<>
-							<label>
-								Model for this briefing
-								<select aria-label="Use model from" value={selected} onChange={(e) => pick(e.target.value)}>
-									<option value="">Choose a session’s model…</option>
-									{rooms.map((r) => (
-										<option key={r.id} value={r.id}>
-											Use model from {r.name}
-										</option>
-									))}
-								</select>
-							</label>
-							{boardOnly ? (
-								<Generate data={data} model={model} payload={packet(data, [])} />
-							) : (
-								scan !== undefined &&
-								from !== undefined && (
-									<Review
-										key={scan}
-										data={data}
-										rooms={rooms}
-										from={from}
-										through={scan}
-										model={model}
-										refresh={() => start(Date.now())}
-									/>
-								)
-							)}
-						</>
+					{!loading && boardOnly && <ModelPicker rooms={rooms} data={data} payload={packet(data, [])} />}
+					{!loading && !boardOnly && scan !== undefined && (
+						<Review
+							key={scan}
+							data={data}
+							rooms={rooms}
+							from={from}
+							through={scan}
+							refresh={() => start(Date.now())}
+						/>
 					)}
 				</>
 			)}
@@ -178,14 +157,12 @@ function Review({
 	rooms,
 	from,
 	through,
-	model,
 	refresh,
 }: {
 	data: BoardData;
 	rooms: SessionRow[];
 	from: number;
 	through: number;
-	model: SessionRow | undefined;
 	refresh: () => void;
 }) {
 	const [initial] = useState(() => JSON.stringify(rooms));
@@ -227,13 +204,14 @@ function Review({
 				<>
 					<div data-ro-coverage="">
 						<strong>
-							{rooms.length - missing} of {rooms.length} sessions checked
+							{rooms.length - missing} of {rooms.length} session{rooms.length === 1 ? "" : "s"} checked
 						</strong>
 						<p>
-							{active.length} with replies included · {payload.extra.length} of {total} replies
+							{active.length} session{active.length === 1 ? "" : "s"} included · {payload.extra.length} of{" "}
+							{total} {total === 1 ? "reply" : "replies"}
 						</p>
 						<small>
-							Final assistant replies through {time(through)}. Long replies excerpted.{" "}
+							Only completed assistant replies. Long replies are shortened.{" "}
 							{total > payload.extra.length ? "Replies sampled across the period." : ""}
 						</small>
 						{!!(missing || partial || excluded.length) && (
@@ -292,27 +270,126 @@ function Review({
 							);
 						})}
 					</details>
-					{!payload.extra.length ? (
-						<small>No session replies included. Adjust the period or source selection.</small>
-					) : (
-						<Generate data={data} model={model} payload={payload} />
+					<ModelPicker rooms={rooms} data={data} payload={payload} project />
+				</>
+			)}
+		</>
+	);
+}
+// Discover the configured model through the native agent's settings. No transcript
+// or worker request is needed to list a model, including in Board only mode.
+type Option = { id: SessionId; key: string; label: string };
+function ModelOption({ id, report }: { id: SessionId; report: (id: SessionId, option: Option | null) => void }) {
+	const agent = useSessionAgent(id, ["settings", "main", "model"]);
+	const data = agent.kind === "ready" ? agent.held.data : undefined;
+	const settings = data?.settings,
+		main = data?.main,
+		base = data?.model;
+	const choice = settings?.rows.find((r) => r.conversation === main)?.model ?? base;
+	const allowed = agent.kind === "ready" && !!agent.held.can.send;
+	const models = useSessionModels(allowed && choice ? id : undefined, "own");
+	const provider = models.kind === "ready" ? models.rows.find((p) => p.provider === choice?.provider) : undefined;
+	const model = provider?.models.find((m) => m.model === choice?.model);
+	const key = choice && allowed && provider && model ? JSON.stringify([choice.provider, choice.model]) : "";
+	const label = `${provider?.name} · ${model?.name || model?.model}`;
+	useLayoutEffect(() => {
+		report(id, key ? { key, id, label } : null);
+		return () => report(id, null);
+	}, [id, key, label, report]);
+	return null;
+}
+function ModelPicker({
+	rooms,
+	data,
+	payload,
+	project = false,
+}: {
+	rooms: SessionRow[];
+	data: BoardData;
+	payload: ReturnType<typeof packet>;
+	project?: boolean;
+}) {
+	const [options, set] = useState(() => new Map<SessionId, Option>());
+	const report = useCallback(
+		(id: SessionId, option: Option | null) =>
+			set((prev) => {
+				if (!option && !prev.has(id)) return prev;
+				const next = new Map(prev);
+				if (option) next.set(id, option);
+				else next.delete(id);
+				return next;
+			}),
+		[],
+	);
+	const [selection, pick] = useState<Option>();
+	const choices = rooms.flatMap((r) => options.get(r.id) ?? []);
+	const unique = choices.filter((o, i) => choices.findIndex((v) => v.key === o.key) === i);
+	const chosen = choices.find((o) => o.id === selection?.id && o.key === selection.key);
+	const room = rooms.find((r) => r.id === chosen?.id);
+	const duplicate = rooms.filter((r) => chosen && options.get(r.id)?.key === chosen.key);
+	if (project && !payload.extra.length)
+		return <small>No replies included. Adjust the period or session selection.</small>;
+	return (
+		<>
+			{rooms.map((r) => (
+				<ModelOption key={r.id} id={r.id} report={report} />
+			))}
+			<label>
+				{project ? "Model for all included sessions" : "Model for board activity"}
+				<select
+					aria-label="Briefing model"
+					value={chosen?.key ?? ""}
+					onChange={(e) => pick(unique.find((o) => o.key === e.target.value))}
+				>
+					<option value="">Choose a model…</option>
+					{unique.map((o) => (
+						<option key={o.key} value={o.key}>
+							{o.label}
+						</option>
+					))}
+				</select>
+			</label>
+			{!unique.length ? <small>Requires an available model in a session where you can send messages.</small> : null}
+			{chosen && room && (
+				<>
+					{duplicate.length > 1 && (
+						<details className="ro-usage">
+							<summary>Change where usage is recorded</summary>
+							<label>
+								Usage record only · does not change sources
+								<select
+									aria-label="Usage session"
+									value={room.id}
+									onChange={(e) => pick(choices.find((o) => o.id === e.target.value))}
+								>
+									{duplicate.map((r) => (
+										<option key={r.id} value={r.id}>
+											{r.name}
+										</option>
+									))}
+								</select>
+							</label>
+						</details>
 					)}
+					<Generate room={room} expected={chosen.key} data={data} payload={payload} />
 				</>
 			)}
 		</>
 	);
 }
 function Generate({
-	model: room,
+	room,
+	expected,
 	data,
 	payload,
 }: {
-	model: SessionRow | undefined;
+	room: SessionRow;
+	expected: string;
 	data: BoardData;
 	payload: ReturnType<typeof packet>;
 }) {
-	const feed = useHeld(Digest, room ? { session: room.id } : undefined, ["choice"]);
-	const models = useSessionModels(room?.id, "own");
+	const feed = useHeld(Digest, { session: room.id }, ["choice"]);
+	const models = useSessionModels(room.id, "own");
 	const held = feed.kind === "ready" ? feed.held : undefined;
 	const choice = held?.data.choice,
 		send = held?.can.send;
@@ -320,7 +397,7 @@ function Generate({
 	const action = useAction(held);
 	const cancel = useRef<{ key: string; stop: () => void }>(undefined);
 	const { extra, sources, tooLarge } = payload;
-	const key = JSON.stringify([room?.id, choice, sources, extra.map((d) => d.id)]);
+	const key = JSON.stringify([room.id, choice, sources, extra.map((d) => d.id)]);
 	useEffect(() => {
 		// End any outstanding request as soon as the approved inputs change.
 		return () => {
@@ -329,7 +406,8 @@ function Generate({
 	}, [key]);
 	const [result, set] = useState<{ key: string; lines: SummaryLine[] | undefined }>();
 	const offering = provider?.models.find((m) => m.model === choice?.model);
-	if (!room) return <small>Choose a model above to generate. Nothing has been sent.</small>;
+	if (choice && expected !== JSON.stringify([choice.provider, choice.model]))
+		return <small>Model changed. Choose again.</small>;
 	if (!held || !send || !choice || !provider || !offering)
 		return (
 			<small>
@@ -341,14 +419,10 @@ function Generate({
 	return (
 		<>
 			<div className="ro-terms">
-				<strong>
-					{provider.name} · {choice.model}
-				</strong>
 				<p>
-					Sends {extra.length ? "selected session names and reply excerpts" : ""}
-					{extra.length && data.length ? ", plus " : ""}
-					{data.length ? "numbered board activity" : ""} to this provider. No tools or chat message. Private
-					result; usage recorded in {room.name}.
+					{provider.name} receives {extra.length ? "the selected session names and reply excerpts" : ""}
+					{extra.length && data.length ? " plus " : ""}
+					{data.length ? "board activity" : ""}. No chat message or tools. Usage recorded in {room.name}.
 				</p>
 				<small>
 					{sources.length.toLocaleString()} source characters · Charges may apply.{" "}
