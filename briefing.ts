@@ -1,8 +1,9 @@
+import { digestLimit, type EvidencePage } from "./contract.ts";
 import type { Snapshot } from "./model.ts";
-export type Period = "seen" | "day" | "week";
+export type Period = "seen" | "day" | "week" | "all";
 export function updates(board: Snapshot, seen: number, period: Period, now: number) {
 	const marker = period === "seen" && seen > 0 ? seen : 0;
-	const cutoff = now - (period === "week" ? 7 : 1) * 86400000;
+	const cutoff = period === "all" ? 0 : now - (period === "week" ? 7 : 1) * 86400000;
 	const rows = board.activity.filter((a, i) => (marker ? board.revision - i > marker : a.at >= cutoff));
 	const partial =
 		board.revision > board.activity.length &&
@@ -31,30 +32,78 @@ export function updates(board: Snapshot, seen: number, period: Period, now: numb
 	});
 	return { rows, partial, data, from: marker ? board.activity[rows.length]?.at : cutoff };
 }
-export function parseSummary(raw: string, count: number) {
+// Preserve the latest result as well as earlier milestones. Input is newest first.
+export function spread<T>(values: readonly T[], size: number): T[] {
+	if (values.length <= size) return [...values];
+	return Array.from(
+		{ length: size },
+		(_, i) => values[Math.round((i * (values.length - 1)) / Math.max(1, size - 1))] as T,
+	);
+}
+export function clip(text: string, limit: number) {
+	if (text.length <= limit) return text;
+	const end = Math.floor(limit / 3);
+	const start = text.slice(0, limit - end - 3).replace(/[\uD800-\uDBFF]$/, "");
+	return `${start} … ${text.slice(-end).replace(/^[\uDC00-\uDFFF]/, "")}`;
+}
+export type BoardData = ReturnType<typeof updates>["data"];
+export type Evidence = { id: string; name: string; page: EvidencePage };
+// Allocate space across sessions, not by global recency. Never silently drop a session.
+export function packet(board: BoardData, included: Evidence[]) {
+	const active = included.filter((s) => s.page.replies.length);
+	function build(size: number, limit: number) {
+		let number = board.length;
+		const extra = active.flatMap((s) =>
+			spread(s.page.replies, size).map((r) => ({
+				id: s.id,
+				source: ++number,
+				session: s.name.slice(0, 120),
+				at: new Date(r.at).toISOString(),
+				excerpt: clip(r.excerpt, limit),
+			})),
+		);
+		const sources = JSON.stringify([...board, ...extra.map(({ id: _, ...v }) => v)]);
+		return { extra, sources, tooLarge: sources.length > digestLimit };
+	}
+	// Keep short updates intact even when one busy session has many replies.
+	let size = 12,
+		limit = 1800;
+	let next = build(size, limit);
+	while (next.tooLarge && next.extra.length && (size > 1 || limit > 220)) {
+		if (limit > 750 || size === 1) limit = Math.max(220, Math.floor(limit * 0.72));
+		else size = Math.max(1, Math.floor(size * 0.8));
+		next = build(size, limit);
+	}
+	return next;
+}
+export const sections = { outcomes: "Outcomes & decisions", progress: "In progress", attention: "Needs attention" };
+export type SummaryLine = { source: number; text: string; section?: keyof typeof sections; also?: number[] };
+export function parseSummary(raw: string, count: number): SummaryLine[] | undefined {
 	try {
-		const lines: unknown = JSON.parse(
+		const rows: unknown = JSON.parse(
 			raw
 				.trim()
 				.replace(/^```(?:json)?\s*/, "")
 				.replace(/```$/, ""),
 		);
-		if (
-			!Array.isArray(lines) ||
-			!lines.length ||
-			lines.length > 5 ||
-			!lines.every(
-				(v) =>
-					Number.isInteger(v?.source) &&
-					v.source > 0 &&
-					v.source <= count &&
-					typeof v.text === "string" &&
-					v.text.trim() &&
-					v.text.length <= 500,
-			)
-		)
-			return;
-		return lines.map(({ text, source }): { text: string; source: number } => ({ text, source }));
+		const valid = (n: number) => Number.isInteger(n) && n >= 1 && n <= count;
+		if (!Array.isArray(rows) || !rows.length || rows.length > 16) return;
+		const result: SummaryLine[] = [];
+		for (const row of rows) {
+			if (!row || !valid(row.source) || typeof row.text !== "string" || !row.text.trim() || row.text.length > 500)
+				return;
+			const item: SummaryLine = { source: row.source, text: row.text.trim() };
+			if (row.section !== undefined) {
+				if (typeof row.section !== "string" || !Object.hasOwn(sections, row.section)) return;
+				item.section = row.section;
+			}
+			if (row.also !== undefined) {
+				if (!Array.isArray(row.also) || row.also.length > 4 || !row.also.every(valid)) return;
+				item.also = row.also;
+			}
+			if (!result.some((other) => other.text === item.text && other.source === item.source)) result.push(item);
+		}
+		return result;
 	} catch {
 		return;
 	}

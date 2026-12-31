@@ -187,10 +187,9 @@ export function Work({
 						needs={needs.map(({ task, reason }) => ({ id: task.id, title: task.title, reason }))}
 						change={write ? change : undefined}
 						pending={action.pending}
-						moreSessions={moreSessions}
+						workspace={workspace}
 						board={board}
 						seen={seen}
-						rooms={rooms}
 						open={open}
 					/>
 				) : (

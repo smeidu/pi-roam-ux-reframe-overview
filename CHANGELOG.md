@@ -1,3 +1,11 @@
+## [0.9.0]
+
+- **Update me** can now review completed assistant replies across the project, even without a shared board. It defaults to the last seven days. The model session selects the provider, not the scope of work.
+- Check which sessions were read, which were unavailable and how many replies were sampled. Inspect the excerpts and exclude sessions before sending. **Board only** and the no-AI activity list remain available.
+- Private briefings group outcomes, work in progress and items needing attention. Citations open the supporting excerpts or board activity. A response citing only board events despite supplied session evidence is flagged.
+
+Reviewing sessions uses your Read permissions and does not call a model. **Generate private briefing** sends the selected names, excerpts and board events to the chosen provider in one tool-free request. Charges may apply. Usage is recorded in the model session, not a chat message. Check the sources for sensitive information before sending.
+
 ## [0.8.2]
 
 - **Briefing** and **Board** are the two main tabs. Under **Board**, switch between **Kanban View** and **List View** without leaving your tasks.

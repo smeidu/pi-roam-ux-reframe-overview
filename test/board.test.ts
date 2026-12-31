@@ -13,8 +13,8 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
-import { parseSummary, updates } from "../briefing.ts";
-import { Board, type Command, Digest, replyTool } from "../contract.ts";
+import { clip, packet, parseSummary, spread, updates } from "../briefing.ts";
+import { Board, type Command, Digest, digestLimit, replyTool, SessionEvidence } from "../contract.ts";
 import {
 	apply,
 	cardPreview,
@@ -501,6 +501,51 @@ it("keeps periods explicit, caps sources and rejects malformed or uncited replie
 		assert.equal(parseSummary(input, 40), undefined);
 	assert.deepEqual(parseSummary('[{"source":1,"text":"Review"}]', 1), [{ source: 1, text: "Review" }]);
 });
+it("balances session evidence without sending session IDs and validates cross-session citations", () => {
+	const inputs = Array.from({ length: 15 }, (_, n) => ({
+		id: `hidden-id-${n}`,
+		name: `Session ${n}`,
+		page: {
+			count: 12,
+			partial: false,
+			replies: Array.from({ length: 12 }, (_, i) => ({
+				at: 200 - i,
+				excerpt: `${i} started ${"…".repeat(1650)} final outcome`,
+			})),
+		},
+	}));
+	const packed = packet([], inputs);
+	assert(!packed.tooLarge && packed.sources.length <= digestLimit);
+	assert(!packed.sources.includes("hidden-id-"));
+	assert.equal(new Set(packed.extra.map((x) => x.session)).size, 15);
+	for (const input of inputs) {
+		const rows = packed.extra.filter((x) => x.id === input.id);
+		assert.match(rows[0]?.excerpt ?? "", /^0 started .*final outcome$/);
+		assert.match(rows.at(-1)?.excerpt ?? "", /^11 started/);
+	}
+	assert.deepEqual(spread([9, 8, 7, 6, 5], 3), [9, 7, 5]);
+	assert.deepEqual(spread([9, 8], 1), [9]);
+	assert(clip("☀️".repeat(100), 40).length <= 40);
+	const mixed = packet(
+		[],
+		inputs.map((v) => ({
+			...v,
+			page: { ...v.page, replies: v.page.replies.map((r) => ({ ...r, excerpt: "Done" })) },
+		})),
+	);
+	assert.equal(mixed.extra.length, 180);
+	assert(!mixed.tooLarge);
+	const row = { section: "outcomes", source: 2, also: [1, 3], text: "Both guides were checked." };
+	assert.deepEqual(parseSummary(JSON.stringify([row]), 3), [row]);
+	for (const invalid of [
+		{ section: "toString" },
+		{ also: [4] },
+		{ also: [0] },
+		{ also: [1.2] },
+		{ also: [1, 1, 1, 1, 1] },
+	])
+		assert.equal(parseSummary(JSON.stringify([{ ...row, ...invalid }]), 3), undefined);
+});
 it("private model call uses only confirmed sources, no tools or transcript; stale choice and worker calls fail", async (t) => {
 	const { source } = await install(t);
 	const pi = await testServer({ plugins: [source, TEST_MODEL_PROVIDER] }, context);
@@ -528,6 +573,15 @@ it("private model call uses only confirmed sources, no tools or transcript; stal
 			]);
 			await h.host.root(
 				async (c) => {
+					const evidence = withTicks(await c.get(SessionEvidence, { session: h.session }), "read");
+					assert(evidence);
+					const collected = await evidence.collect({ from: 0, through: Date.now() + 5000 }, c);
+					assert.equal(collected.count, 1);
+					assert.equal(collected.replies[0]?.excerpt, "Unrelated agent work");
+					assert(!JSON.stringify(collected).includes("Keep this out"));
+					assert.equal((await evidence.collect({ from: 0, through: 1 }, c)).count, 0);
+					const past = Date.now() + 60000;
+					assert.equal((await evidence.collect({ from: past, through: past + 100 }, c)).count, 0);
 					const ref = withTicks(await c.get(Digest, { session: h.session }), "send");
 					assert(ref);
 					const choice = ref.choice.value;
@@ -543,6 +597,9 @@ it("private model call uses only confirmed sources, no tools or transcript; stal
 			);
 			await h.host.root(
 				async (c) => {
+					const evidence = withTicks(await c.get(SessionEvidence, { session: h.session }), "read");
+					assert(evidence);
+					await assert.rejects(evidence.collect({ from: 0, through: Date.now() }, c));
 					const ref = withTicks(await c.get(Digest, { session: h.session }), "send");
 					assert(ref);
 					const choice = ref.choice.value;

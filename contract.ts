@@ -1,5 +1,6 @@
 import {
 	agentTool,
+	arr,
 	bool,
 	editor,
 	type IdOf,
@@ -152,15 +153,31 @@ export const BoardRows = overview.selection("boards", {
 	sort: [{ by: "madeAt", dir: "desc" }],
 });
 
+// A read on one session's worker. Only final assistant text leaves the worker.
+export const EvidencePage = obj({
+	count: int({ min: 0 }),
+	partial: bool(),
+	replies: arr(obj({ at: int({ min: 0 }), excerpt: str({ max: 1800 }) }), { max: 12 }),
+});
+export type EvidencePage = Static<typeof EvidencePage>;
+export const SessionEvidence = overview.remote("session-evidence", {
+	version: 1,
+	params: { session: SessionId },
+	hostAddress: ({ session }) => Session({ session }),
+	admission: obj({}),
+	methods: { collect: method(obj({ from: int({ min: 0 }), through: int({ min: 0 }) }), EvidencePage) },
+	ticks: { read: { gives: ["collect"] } },
+});
+export const digestLimit = 96000;
 // A single request, not a chat turn. The worker's Send capability is required.
 export const Digest = overview.remote("digest", {
-	version: 1,
+	version: 2,
 	params: { session: SessionId },
 	hostAddress: ({ session }) => Session({ session }),
 	admission: obj({}),
 	state: { choice: union([nul(), ModelChoice]) },
 	methods: {
-		summarize: method(obj({ choice: ModelChoice, sources: str({ min: 1, max: 24000 }) }), str({ max: 8000 })),
+		summarize: method(obj({ choice: ModelChoice, sources: str({ min: 1, max: digestLimit }) }), str({ max: 14000 })),
 	},
 	ticks: { send: { gives: ["choice", "summarize"] } },
 });
