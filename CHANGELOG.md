@@ -1,3 +1,9 @@
+## [0.8.1]
+
+- Open a new session with the sidebar-style **+** in the project header. It keeps its **New Session** tooltip and accessible name. The **+** beside the Overview tab still opens the project’s New menu.
+- Pinned mini apps, documents, canvases and files now appear above **Briefing / Board / List**.
+- **Update me** and **New task** sit together as compact, outlined secondary buttons on desktop and phone.
+
 ## [0.8.0]
 
 - **Briefing** opens first. See review requests, handovers, agent questions and drafts before the rest of the board. Choose **New task** when you need the composer. Hide illustrations for a quieter view.

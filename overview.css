@@ -78,7 +78,7 @@
 .ro-pin-target {
 	display: contents;
 }
-.ro-overview :is(button, input, textarea, select) {
+.ro-overview :is(button:not(:where([data-hierarchy])), input, textarea, select) {
 	border-radius: 3px;
 	border: 1px solid var(--semantic-color-border-primary);
 	padding: 0.43rem 0.8rem;
@@ -88,7 +88,7 @@
 	min-width: 0;
 	max-width: 100%;
 }
-.ro-overview button {
+.ro-overview button:not(:where([data-hierarchy])) {
 	cursor: pointer;
 	font-size: 0.94rem;
 	line-height: 1.3;
@@ -100,7 +100,7 @@
 .ro-overview button:disabled:not([aria-pressed="true"]) {
 	opacity: 0.6;
 }
-.ro-overview :is(button:enabled:hover, button[aria-pressed="true"]) {
+.ro-overview :is(button:enabled:hover, button[aria-pressed="true"]):not(:where([data-hierarchy])) {
 	background: color-mix(in srgb, var(--blue) 15%, var(--paper));
 	border-color: var(--blue);
 }
@@ -654,7 +654,7 @@
 	.ro-board h4 {
 		display: none;
 	}
-	.ro-overview button {
+	.ro-overview button:not(:where([data-hierarchy])) {
 		min-height: 2.55rem;
 	}
 	.ro-overview .ro-needs .ro-attention {
@@ -944,7 +944,7 @@
 @container (max-width: 32rem) {
 	.ro-pins {
 		gap: 0.35rem;
-		grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
 	}
 	.ro-overview .ro-shortcut :is(a, button:not(.ro-unpin)) {
 		padding: 0.45rem;
@@ -958,6 +958,21 @@
 .ro-head {
 	padding-bottom: 0.55rem;
 	margin-bottom: 0.3rem;
+}
+.ro-actions {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+}
+.ro-actions button[data-density="compact"] {
+	font-size: 0.875rem;
+	min-height: 1.75rem;
+	padding: 0.2rem 0.7rem;
+	white-space: nowrap;
+}
+.ro-content > .ro-pins,
+.ro-content > .ro-choose {
+	margin-block: 0.75rem;
 }
 .ro-mode {
 	margin-bottom: 1rem;
@@ -1264,17 +1279,13 @@
 		gap: 0.2rem;
 		margin-bottom: 0.12rem;
 	}
-	.ro-head-actions {
-		margin-left: 0;
-		width: 100%;
-	}
-	.ro-head-actions [data-ro-new-session] {
-		margin-left: auto;
+	.ro-actions button[data-density="compact"] {
+		min-height: 2rem;
 	}
 	.ro-mode {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		gap: 0.18rem;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.25rem;
 		margin-bottom: 0.55rem;
 	}
 	.ro-mode .ro-tabs {
@@ -1284,9 +1295,9 @@
 	.ro-mode .ro-tabs button {
 		flex: 1;
 	}
-	.ro-mode .ro-end {
-		margin: 0;
-		justify-self: start;
+	.ro-mode .ro-actions {
+		justify-self: end;
+		margin-block-start: 0.4rem;
 	}
 	.ro-lake {
 		padding: 0.92rem;
@@ -1335,14 +1346,6 @@
 	.ro-sky svg {
 		right: 9%;
 	}
-}
-.ro-content:has(.ro-choose):not([hidden]) {
-	display: flex;
-	flex-direction: column;
-}
-.ro-content:has(.ro-choose) .ro-pins,
-.ro-content:has(.ro-choose) .ro-choose {
-	order: -1;
 }
 .ro-answer {
 	background: color-mix(in srgb, var(--lilac) 14%, var(--paper));

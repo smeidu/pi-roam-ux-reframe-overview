@@ -193,9 +193,36 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await reveal(b, ".ro-detail > button");
 		await b.click(".ro-detail > button");
 		await b.settled(".ro-lake");
+		const checkActions = async (pinned: boolean) => {
+			await b.settled("[data-ro-new-session]");
+			assert.equal(await b.text("[data-ro-new-session]"), "");
+			assert(
+				await b.evaluate(
+					`!!document.querySelector('[data-ro-new-session][data-icon-button][aria-label="New Session"] svg')`,
+				),
+			);
+			assert.equal(
+				await b.evaluate(
+					`document.querySelectorAll('.ro-actions button[data-hierarchy=secondary][data-density=compact]').length`,
+				),
+				2,
+			);
+			const update = await b.box("[data-ro-update]"),
+				add = await b.box("[data-ro-new]");
+			assert.equal(update.y, add.y);
+			assert.equal(update.height, add.height);
+			assert(update.height >= 27 && update.height <= 36, `secondary action height ${update.height}`);
+			assert(update.x + update.width < add.x && add.x - update.x - update.width < 16);
+			if (pinned) {
+				const pins = await b.box(".ro-pins"),
+					tabs = await b.box(".ro-tabs");
+				assert(pins.y + pins.height <= Math.min(tabs.y, add.y));
+			}
+		};
 		const pin = ".ro-head [data-ro-pin]";
 		const checkUnpinned = async () => {
 			await b.settled(pin);
+			await checkActions(false);
 			assert.equal(await b.text(pin), "Pin decision");
 			assert.equal(await b.evaluate(`!!document.querySelector('section.ro-pin')`), false);
 			const button = await b.box(pin);
@@ -556,6 +583,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		);
 		await b.wait(`document.querySelectorAll('.ro-call').length===2`);
 		await b.evaluate(`document.querySelector('.ro-overview').scrollTop=0`);
+		await checkActions(true);
 		if (process.env.OVERVIEW_SHOTS) {
 			await b.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 3, y: 3 });
 			await b.screenshot(join(process.env.OVERVIEW_SHOTS, "briefing.png"));
@@ -563,6 +591,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 			await b.settled(".ro-lake");
 			await b.wait(`document.querySelectorAll('.ro-call').length===2`);
 			await b.settled(".ro-call[data-topic=draft]");
+			await checkActions(true);
 			await b.screenshot(join(process.env.OVERVIEW_SHOTS, "briefing-phone.png"));
 			await b.click(".ro-call[data-topic=draft]");
 			await b.settled(".ro-answer");
@@ -577,6 +606,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await reveal(b, "[data-ro-view=board]");
 		await b.click("[data-ro-view=board]");
 		await b.settled(".ro-board");
+		await checkActions(true);
 		if (process.env.OVERVIEW_SHOTS) {
 			await b.screenshot(join(process.env.OVERVIEW_SHOTS, "board.png"));
 			await b.size(PHONE);

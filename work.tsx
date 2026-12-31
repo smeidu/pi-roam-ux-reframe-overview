@@ -1,3 +1,4 @@
+import { Button } from "@earendil-works/elanor-react";
 import { MyMarks, type PersonId, type SessionId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	createPortal,
@@ -688,6 +689,16 @@ export function Work({
 					detail
 				)}
 				<div className="ro-content" hidden={!!detail}>
+					<Pins
+						target={detail ? null : pinTarget}
+						manage={!!manage}
+						workspace={workspace}
+						rooms={rooms}
+						pins={board.pins ?? []}
+						change={change}
+						pending={action.pending}
+						moreSessions={moreSessions}
+					/>
 					<div className="ro-mode ro-row">
 						<div className="ro-tabs">
 							{(["home", "board", "list"] as const).map((v) => (
@@ -702,28 +713,37 @@ export function Work({
 								</button>
 							))}
 						</div>
-						<button className="ro-end ro-link" data-ro-update="" type="button" onClick={() => open("update")}>
-							Update me
-						</button>
-						{write ? (
-							<button
-								className="ro-primary"
-								data-ro-new=""
+						<div className="ro-actions ro-end">
+							<Button
+								hierarchy="secondary"
+								density="compact"
+								data-ro-update=""
 								type="button"
-								aria-expanded={compose}
-								onClick={() => {
-									showForm(!compose);
-									if (!compose)
-										requestAnimationFrame(() =>
-											top.current?.querySelector<HTMLTextAreaElement>("[data-new-task]")?.focus(),
-										);
-								}}
+								onClick={() => open("update")}
 							>
-								{compose ? "Hide draft" : "+ New task"}
-							</button>
-						) : (
-							<small>Read only</small>
-						)}
+								Update me
+							</Button>
+							{write ? (
+								<Button
+									hierarchy="secondary"
+									density="compact"
+									data-ro-new=""
+									type="button"
+									aria-expanded={compose}
+									onClick={() => {
+										showForm(!compose);
+										if (!compose)
+											requestAnimationFrame(() =>
+												top.current?.querySelector<HTMLTextAreaElement>("[data-new-task]")?.focus(),
+											);
+									}}
+								>
+									{compose ? "Hide draft" : "New task"}
+								</Button>
+							) : (
+								<small>Read only</small>
+							)}
+						</div>
 					</div>
 					<ErrorLine text={action.error} />
 					<div hidden={!compose}>
@@ -750,16 +770,7 @@ export function Work({
 						)}
 					</div>
 					{home ? briefing() : studio()}
-					<Pins
-						target={detail ? null : pinTarget}
-						manage={!!manage}
-						workspace={workspace}
-						rooms={rooms}
-						pins={board.pins ?? []}
-						change={change}
-						pending={action.pending}
-						moreSessions={moreSessions}
-					/>
+
 					{decision ? (
 						<section className="ro-pin">
 							<div className="ro-row">
