@@ -27,7 +27,7 @@ In **Plugins → Add plugin**, enter this Git source, review it and apply the ch
 git:github.com/smeidu/pi-roam-ux-reframe-overview@main
 ```
 
-A Pi owner installs plugins. The `main` branch lets Pi Roam check for updates. Approve an available update in **Plugins**. For a fixed release instead, use `git:github.com/smeidu/pi-roam-ux-reframe-overview@v0.9.1`. Tested with Pi Roam **1.12.0** and the built-in Coding, Files, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
+A Pi owner installs plugins. The `main` branch lets Pi Roam check for updates. Approve an available update in **Plugins**. For a fixed release instead, use `git:github.com/smeidu/pi-roam-ux-reframe-overview@v0.9.2`. Tested with Pi Roam **1.12.0** and the built-in Coding, Files, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
 
 Already following `main`? Check for updates before adding a source. Do not install a second copy. If your source is pinned to an earlier release, remove the **plugin source** in Plugins, then add the source above. Do not delete the board. Your existing boards stay in their projects; the internal plugin ID is unchanged.
 
@@ -46,7 +46,7 @@ Already following `main`? Check for updates before adding a source. Do not insta
 
 ## Briefing, Board and Focus
 
-Pinned items sit above the two tabs. **Briefing** puts requests to you first. The counts come from the board and visible sessions, not an AI call. Open **Board** and switch between **Kanban View** for cards and **List View** for checkboxes. The **Mine only** filter applies to both layouts. With just one busy stage, its cards spread out and the empty stages stay available. Use **Hide illustrations** at the bottom to turn off the built-in artwork for yourself on this board.
+Pinned items sit above the two tabs. **Briefing** puts requests to you first. The counts come from the board and visible sessions, not an AI call. Open **Board** and switch between **Kanban View** for cards and **List View** for checkboxes. The **Mine only** filter applies to both layouts. With just one busy stage, its cards spread out and the empty stages stay available.
 
 Open a ticket in **Focus**. On a phone, swipe the queue horizontally or use **Next**. Next only navigates. **Mark reviewed** clears the draft reminder without completing or publishing the work. [Phone view](docs/focus-phone.png)
 
@@ -139,4 +139,4 @@ What works well for you, and what gets in the way? Send me feedback on [X (@smei
 
 UX work: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · Plugin code: [MIT](LICENSE)
 
-CC BY 4.0 covers my UX research and design work on [Pi Roam Reframed](https://roam-reframed.smeidu.com/). The artwork shipped with this plugin is also available under MIT.
+CC BY 4.0 covers my UX research and design work on [Pi Roam Reframed](https://roam-reframed.smeidu.com/). Artwork from earlier plugin releases remains available under MIT.

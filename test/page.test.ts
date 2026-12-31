@@ -171,7 +171,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 
 		await reveal(b, "[data-ro-view=home]");
 		await b.click("[data-ro-view=home]");
-		await b.settled(".ro-lake");
+		await b.settled(".ro-brief-heading");
 		await b.click("[data-ro-update]");
 		await b.settled(".ro-update");
 		assert.equal(await b.evaluate(`!!document.querySelector('[data-ro-generate]')`), false);
@@ -199,7 +199,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		assert.equal(await b.evaluate(`!!document.querySelector('[data-ro-generate]')`), false);
 		await reveal(b, ".ro-detail > button");
 		await b.click(".ro-detail > button");
-		await b.settled(".ro-lake");
+		await b.settled(".ro-brief-heading");
 		const checkLayouts = async () => {
 			await b.settled("[data-ro-layout=kanban][aria-pressed=true]");
 			const mine = await b.box("[data-ro-mine]"),
@@ -459,7 +459,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.click("[data-ro-layout=list]");
 		await b.settled("[data-ro-layout=list][aria-pressed=true]");
 		await b.click("[data-ro-view=home]");
-		await b.settled(".ro-lake");
+		await b.settled(".ro-brief-heading");
 		assert(!(await b.evaluate(`!!document.querySelector('[data-ro-layout]')`)));
 		await b.click("[data-ro-view=board]");
 		await b.settled(".ro-list");
@@ -558,7 +558,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.settled(".ro-answer");
 		await b.settled(".ro-thread [data-ro-send]");
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "focus.png"));
-		await b.click(".ro-sky button");
+		await b.click(".ro-focus-heading button");
 		await b.wait(`!document.querySelector('.ro-answer')`);
 		await b.click(".ro-detail > button");
 		await b.settled(".ro-call");
@@ -631,25 +631,27 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 			await b.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 3, y: 3 });
 			await b.screenshot(join(process.env.OVERVIEW_SHOTS, "briefing.png"));
 			await b.size(PHONE);
-			await b.settled(".ro-lake");
+			await b.settled(".ro-brief-heading");
 			await b.wait(`document.querySelectorAll('.ro-call').length===2`);
 			await b.settled(".ro-call[data-topic=draft]");
 			await checkActions(true);
 			await b.screenshot(join(process.env.OVERVIEW_SHOTS, "briefing-phone.png"));
 			await b.click(".ro-call[data-topic=draft]");
 			await b.settled(".ro-answer");
-			await b.settled(".ro-sky button");
+			await b.settled(".ro-focus-heading button");
+			assert.equal(await b.evaluate(`!!document.querySelector(".ro-focus-heading svg")`), false);
 			await b.screenshot(join(process.env.OVERVIEW_SHOTS, "focus-phone.png"));
-			await b.click(".ro-sky button");
+			await b.click(".ro-focus-heading button");
 			await b.settled(".ro-review");
 			await b.click(".ro-detail > button");
-			await b.settled(".ro-lake");
+			await b.settled(".ro-brief-heading");
 			await b.size({ ...DESKTOP, height: 1080 });
 		}
 		await reveal(b, "[data-ro-view=board]");
 		await b.click("[data-ro-view=board]");
 		await b.settled(".ro-board");
 		await checkLayouts();
+		assert.equal(await b.evaluate(`!!document.querySelector(".ro-task .ro-cover, [data-ro-art]")`), false);
 		await checkActions(true);
 		if (process.env.OVERVIEW_SHOTS) {
 			await b.screenshot(join(process.env.OVERVIEW_SHOTS, "board.png"));
@@ -683,7 +685,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 			chatTab = await b.box(`${band} [data-pane-tab][data-active]`);
 			chatAdd = await b.box(`${band} [data-coding-add]`);
 			await page.open(path);
-			await b.settled(".ro-lake");
+			await b.settled(".ro-brief-heading");
 			await b.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 3, y: 3 });
 			if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "briefing-ember.png"));
 			await reveal(b, "[data-ro-view=board]");
@@ -805,14 +807,10 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await reveal(b, ".ro-history summary");
 		await b.click(".ro-history summary");
 		assert.match(await b.text(".ro-history"), /Hold publication/);
-		await reveal(b, "[data-ro-art]");
-		await b.click("[data-ro-art]");
-		await b.wait(`!document.querySelector('.ro-cover')&&document.querySelector('[data-plain]')`);
+		assert.equal(await b.evaluate(`!!document.querySelector('[data-ro-art], .ro-cover')`), false);
 		await b.reload();
-		await b.wait(`document.querySelector('[data-plain]')&&!document.querySelector('.ro-lake svg')`);
-		await reveal(b, "[data-ro-art]");
-		await b.click("[data-ro-art]");
-		await b.wait(`!!document.querySelector('.ro-lake svg')`);
+		await b.settled(".ro-brief-heading");
+		assert.equal(await b.evaluate(`!!document.querySelector('[data-ro-art], .ro-brief-heading svg')`), false);
 		const other = await store.make(
 			{ workspace: project, kind: Board.name, name: "Research tasks", input: {}, by },
 			ctx,

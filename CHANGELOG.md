@@ -1,3 +1,7 @@
+## [0.9.2]
+
+- Removed the decorative banners from Briefing and Focus, the Kanban card covers and the Show/Hide illustrations control. Headings and cards now use the available space for project details on desktop and phone.
+
 ## [0.9.1]
 
 - **Update me** keeps the time picker simple. The optional **Since** choice shows a real date and time. Pending tasks stay on Briefing and Board, not in the update form.
