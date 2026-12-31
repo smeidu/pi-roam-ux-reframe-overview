@@ -27,7 +27,7 @@ In **Plugins → Add plugin**, enter this Git source, review it and apply the ch
 git:github.com/smeidu/pi-roam-ux-reframe-overview@main
 ```
 
-A Pi owner installs plugins. The `main` branch lets Pi Roam check for updates. Approve an available update in **Plugins**. For a fixed release instead, use `git:github.com/smeidu/pi-roam-ux-reframe-overview@v0.8.1`. Tested with Pi Roam **1.12.0** and the built-in Coding, Files, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
+A Pi owner installs plugins. The `main` branch lets Pi Roam check for updates. Approve an available update in **Plugins**. For a fixed release instead, use `git:github.com/smeidu/pi-roam-ux-reframe-overview@v0.8.2`. Tested with Pi Roam **1.12.0** and the built-in Coding, Files, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
 
 Already following `main`? Check for updates before adding a source. Do not install a second copy. If your source is pinned to an earlier release, remove the **plugin source** in Plugins, then add the source above. Do not delete the board. Your existing boards stay in their projects; the internal plugin ID is unchanged.
 
@@ -40,13 +40,13 @@ Already following `main`? Check for updates before adding a source. Do not insta
 5. **Assign.** Use the picker in the composer or on a card you own. Change it even on a completed ticket. If you have requested a team review, let the reviewer finish or withdraw the request first. Assignment alone never sends an agent a message.
 6. **Start.** **Start →** moves your own work to **Doing**. For an agent, use **Add & start** or open the ticket and choose **Start agent**. This sends the full instruction, plus reply routing, to the session. The card title is not added to the message. The attached link and due date stay on the board.
 7. **Discuss.** Open a ticket. **Comment** posts to the board only. To answer a question or request a revision, write your message and choose **Send to** followed by the session name. Only that message and the reply instructions go to the session. With the box empty, **Send current ticket** sends the current instruction again. Questions and results stay in the conversation without a save step.
-8. **Complete.** Move a ticket to **Done** when you decide it’s finished. Drag cards, use the three stage buttons inside a ticket, or check a box in **List**. On phones, tap or swipe between **To do**, **Doing** and **Done**. [Phone preview](docs/board-phone.png)
+8. **Complete.** Move a ticket to **Done** when you decide it’s finished. Drag cards, use the three stage buttons inside a ticket, or check a box in **Board → List View**. On phones, tap or swipe between **To do**, **Doing** and **Done**. [Kanban on phone](docs/board-phone.png) · [List on phone](docs/list-phone.png)
 
 [Writing on a phone](docs/freeform-phone.png) · [Inline composer](docs/assignment.png) · [Ticket conversation](docs/conversation.png)
 
 ## Briefing, Board and Focus
 
-Pinned items sit above the three tabs. **Briefing** puts requests to you first. The counts come from the board and visible sessions, not an AI call. Switch to **Board** for cards or **List** for checkboxes. With just one busy stage, its cards spread out and the empty stages stay available. Use **Hide illustrations** at the bottom to turn off the built-in artwork for yourself on this board.
+Pinned items sit above the two tabs. **Briefing** puts requests to you first. The counts come from the board and visible sessions, not an AI call. Open **Board** and switch between **Kanban View** for cards and **List View** for checkboxes. The **Mine only** filter applies to both layouts. With just one busy stage, its cards spread out and the empty stages stay available. Use **Hide illustrations** at the bottom to turn off the built-in artwork for yourself on this board.
 
 Open a ticket in **Focus**. On a phone, swipe the queue horizontally or use **Next**. Next only navigates. **Mark reviewed** clears the draft reminder without completing or publishing the work. [Phone view](docs/focus-phone.png)
 

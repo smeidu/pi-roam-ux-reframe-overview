@@ -1,4 +1,4 @@
-import { Button } from "@earendil-works/elanor-react";
+import { Button, SegmentedControl } from "@earendil-works/elanor-react";
 import { MyMarks, type PersonId, type SessionId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	createPortal,
@@ -91,9 +91,9 @@ export function Work({
 	const [deliveryError, report] = useState<string>();
 	const [pinAt, startPin] = useState(0);
 	const [mine, filter] = useState(false);
-	const [view, viewAs] = useState<"home" | "board" | "list">("home");
-	const home = view === "home",
-		list = view === "list";
+	const [view, viewAs] = useState<"home" | "board">("home");
+	const home = view === "home";
+	const [list, setList] = useState(false);
 	const [compose, showForm] = useState(false);
 	const top = useRef<HTMLDivElement>(null);
 	const [notes, draft] = useState<Record<string, string>>({});
@@ -179,7 +179,7 @@ export function Work({
 		(selected === "pin" && manage) || active || selected === "update" ? (
 			<div key={selected} className="ro-detail">
 				<button type="button" className="ro-link" onClick={() => open("")}>
-					← {home ? "Briefing" : list ? "List" : "Board"}
+					← {home ? "Briefing" : "Board"}
 				</button>
 				<ErrorLine text={deliveryError} />
 				{selected === "update" ? (
@@ -433,19 +433,39 @@ export function Work({
 						<strong>
 							{visible.length} task{visible.length === 1 ? "" : "s"}
 						</strong>
-						<button
-							className="ro-end"
-							type="button"
-							aria-pressed={mine}
-							onClick={() => {
-								const subset = mine ? tasks : tasks.filter(mineOnly);
-								if (!subset.some((t) => stageOf(t) === column))
-									showColumn(subset[0] ? stageOf(subset[0]) : "To do");
-								filter(!mine);
-							}}
-						>
-							Mine only
-						</button>
+						<div className="ro-actions ro-end ro-board-actions">
+							<Button
+								hierarchy="secondary"
+								density="compact"
+								data-ro-mine=""
+								type="button"
+								aria-pressed={mine}
+								onClick={() => {
+									const subset = mine ? tasks : tasks.filter(mineOnly);
+									if (!subset.some((t) => stageOf(t) === column))
+										showColumn(subset[0] ? stageOf(subset[0]) : "To do");
+									filter(!mine);
+								}}
+							>
+								Mine only
+							</Button>
+							<SegmentedControl.Root
+								className="ro-layout"
+								aria-label="Board layout"
+								density="compact"
+								value={[list ? "list" : "kanban"]}
+								onValueChange={([next]) => {
+									if (next) setList(next === "list");
+								}}
+							>
+								<SegmentedControl.Item value="kanban" data-ro-layout="kanban">
+									Kanban View
+								</SegmentedControl.Item>
+								<SegmentedControl.Item value="list" data-ro-layout="list">
+									List View
+								</SegmentedControl.Item>
+							</SegmentedControl.Root>
+						</div>
 					</div>
 					{!list && (
 						<fieldset className="ro-columns" aria-label="Board column">
@@ -701,7 +721,7 @@ export function Work({
 					/>
 					<div className="ro-mode ro-row">
 						<div className="ro-tabs">
-							{(["home", "board", "list"] as const).map((v) => (
+							{(["home", "board"] as const).map((v) => (
 								<button
 									key={v}
 									data-ro-view={v}
@@ -709,7 +729,7 @@ export function Work({
 									aria-pressed={view === v}
 									onClick={() => switchTo(v)}
 								>
-									{v === "home" ? "Briefing" : v === "board" ? "Board" : "List"}
+									{v === "home" ? "Briefing" : "Board"}
 								</button>
 							))}
 						</div>

@@ -1,3 +1,8 @@
+## [0.8.2]
+
+- **Briefing** and **Board** are the two main tabs. Under **Board**, switch between **Kanban View** and **List View** without leaving your tasks.
+- **Mine only** is a compact outline button next to the view switch. The filter stays active across layouts, and switching back to Kanban keeps the selected phone column.
+
 ## [0.8.1]
 
 - Open a new session with the sidebar-style **+** in the project header. It keeps its **New Session** tooltip and accessible name. The **+** beside the Overview tab still opens the project’s New menu.

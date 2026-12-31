@@ -78,7 +78,7 @@
 .ro-pin-target {
 	display: contents;
 }
-.ro-overview :is(button:not(:where([data-hierarchy])), input, textarea, select) {
+.ro-overview :is(button:not(:where([data-hierarchy], [data-ro-layout])), input, textarea, select) {
 	border-radius: 3px;
 	border: 1px solid var(--semantic-color-border-primary);
 	padding: 0.43rem 0.8rem;
@@ -88,7 +88,7 @@
 	min-width: 0;
 	max-width: 100%;
 }
-.ro-overview button:not(:where([data-hierarchy])) {
+.ro-overview button:not(:where([data-hierarchy], [data-ro-layout])) {
 	cursor: pointer;
 	font-size: 0.94rem;
 	line-height: 1.3;
@@ -100,7 +100,7 @@
 .ro-overview button:disabled:not([aria-pressed="true"]) {
 	opacity: 0.6;
 }
-.ro-overview :is(button:enabled:hover, button[aria-pressed="true"]):not(:where([data-hierarchy])) {
+.ro-overview :is(button:enabled:hover, button[aria-pressed="true"]):not(:where([data-hierarchy], [data-ro-layout])) {
 	background: color-mix(in srgb, var(--blue) 15%, var(--paper));
 	border-color: var(--blue);
 }
@@ -409,21 +409,36 @@
 .ro-work {
 	padding-block: 0.15rem 0.8rem;
 }
-.ro-work > .ro-row button {
-	border: 0;
-	background: none;
-	color: var(--sub);
-	border-radius: 0;
-	padding: 0.3rem 0.65rem;
+.ro-board-actions [data-ro-mine] {
+	align-self: stretch;
 }
-.ro-work > .ro-row button[aria-pressed="true"] {
-	color: var(--ink);
-	font-weight: 600;
-	background: none;
-	box-shadow: inset 0 -2px var(--link);
+.ro-board-actions [data-ro-mine][aria-pressed="true"] {
+	background: color-mix(in srgb, var(--blue) 16%, var(--paper));
+	box-shadow: inset 0 -2px var(--blue);
 }
 .ro-work > .ro-row {
 	border-bottom: 1px solid var(--line);
+	padding-bottom: 0.55rem;
+	gap: 0.45rem;
+}
+.ro-board-actions {
+	flex-wrap: wrap;
+	justify-content: flex-end;
+}
+.ro-layout button[data-ro-layout] {
+	font-size: 0.875rem;
+	padding: 0 0.6rem;
+	min-height: 1.5rem;
+	white-space: nowrap;
+}
+@container (max-width: 32rem) {
+	.ro-work .ro-board-actions button:is([data-ro-layout], [data-ro-mine]) {
+		padding-inline: 0.45rem;
+		font-size: 0.85rem;
+	}
+	.ro-layout button[data-ro-layout] {
+		min-height: 1.75rem;
+	}
 }
 .ro-columns {
 	display: none;
@@ -654,7 +669,7 @@
 	.ro-board h4 {
 		display: none;
 	}
-	.ro-overview button:not(:where([data-hierarchy])) {
+	.ro-overview button:not(:where([data-hierarchy], [data-ro-layout])) {
 		min-height: 2.55rem;
 	}
 	.ro-overview .ro-needs .ro-attention {
@@ -954,7 +969,7 @@
 		column-gap: 0.7rem;
 	}
 }
-/* One project, three lenses. Layout follows the pane rather than the window. */
+/* Project tabs and board controls. Layout follows the pane rather than the window. */
 .ro-head {
 	padding-bottom: 0.55rem;
 	margin-bottom: 0.3rem;

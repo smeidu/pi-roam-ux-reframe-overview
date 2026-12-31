@@ -193,6 +193,19 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await reveal(b, ".ro-detail > button");
 		await b.click(".ro-detail > button");
 		await b.settled(".ro-lake");
+		const checkLayouts = async () => {
+			await b.settled("[data-ro-layout=kanban][aria-pressed=true]");
+			const mine = await b.box("[data-ro-mine]"),
+				layout = await b.box(".ro-layout");
+			assert(mine.x + mine.width < layout.x && layout.x - mine.x - mine.width < 16);
+			assert(Math.abs(mine.y + mine.height / 2 - layout.y - layout.height / 2) < 1);
+			assert(Math.abs(mine.height - layout.height) <= 2, `Layout ${layout.height}, Mine ${mine.height}`);
+			assert(
+				await b.evaluate(
+					`document.querySelector('.ro-overview').scrollWidth<=document.querySelector('.ro-overview').clientWidth`,
+				),
+			);
+		};
 		const checkActions = async (pinned: boolean) => {
 			await b.settled("[data-ro-new-session]");
 			assert.equal(await b.text("[data-ro-new-session]"), "");
@@ -203,7 +216,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 			);
 			assert.equal(
 				await b.evaluate(
-					`document.querySelectorAll('.ro-actions button[data-hierarchy=secondary][data-density=compact]').length`,
+					`document.querySelectorAll('.ro-mode .ro-actions button[data-hierarchy=secondary][data-density=compact]').length`,
 				),
 				2,
 			);
@@ -428,10 +441,24 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 			1,
 		);
 		await b.click('[data-column="To do"]');
-		await b.click("[data-ro-view=list]");
+		assert.equal(await b.evaluate(`document.querySelectorAll('.ro-mode [data-ro-view]').length`), 2);
+		await checkLayouts();
+		await b.click("[data-ro-mine][data-hierarchy=secondary]");
+		await b.click("[data-ro-layout=list]");
 		await b.settled(".ro-list input[type=checkbox]");
-		await reveal(b, "[data-ro-view=board]");
+		await b.settled("[data-ro-layout=list][aria-pressed=true]");
+		await b.settled("[data-ro-view=board][aria-pressed=true]");
+		await b.settled("[data-ro-mine][aria-pressed=true]");
+		await b.click("[data-ro-layout=list]");
+		await b.settled("[data-ro-layout=list][aria-pressed=true]");
+		await b.click("[data-ro-view=home]");
+		await b.settled(".ro-lake");
+		assert(!(await b.evaluate(`!!document.querySelector('[data-ro-layout]')`)));
 		await b.click("[data-ro-view=board]");
+		await b.settled(".ro-list");
+		await b.click("[data-ro-layout=kanban]");
+		await b.settled("[data-ro-layout=kanban][aria-pressed=true]");
+		await b.click("[data-ro-mine][aria-pressed=true]");
 		await b.settled(".ro-board .ro-task button");
 		await b.click(".ro-task button");
 		const board = await b.evaluate<BoardId>(`document.querySelector('[data-ro-work]').dataset.roWork`);
@@ -606,6 +633,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await reveal(b, "[data-ro-view=board]");
 		await b.click("[data-ro-view=board]");
 		await b.settled(".ro-board");
+		await checkLayouts();
 		await checkActions(true);
 		if (process.env.OVERVIEW_SHOTS) {
 			await b.screenshot(join(process.env.OVERVIEW_SHOTS, "board.png"));
@@ -616,6 +644,11 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 			await b.settled(".ro-board");
 			await b.click('[data-column="In progress"]');
 			await b.screenshot(join(process.env.OVERVIEW_SHOTS, "board-phone.png"));
+			await b.click("[data-ro-layout=list]");
+			await b.settled(".ro-list");
+			await b.screenshot(join(process.env.OVERVIEW_SHOTS, "list-phone.png"));
+			await b.click("[data-ro-layout=kanban]");
+			await b.settled('[data-column="In progress"][aria-pressed=true]');
 			await b.size({ ...DESKTOP, height: 1080 });
 			await b.settled("[data-pane-tab=overview]");
 		}
