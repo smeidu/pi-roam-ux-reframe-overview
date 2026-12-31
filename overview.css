@@ -1423,3 +1423,19 @@
 .ro-update [data-ro-summary] article:last-child {
 	border: 0;
 }
+
+/* Keep the settings, source permissions and check-in draft mounted behind the report. */
+.ro-detail:has([data-ro-summary]) > button.ro-link,
+.ro-update:has([data-ro-summary]) > :not(.ro-ai),
+.ro-ai:has([data-ro-summary]) > :not([data-ro-summary], [data-ro-back]) {
+	display: none;
+}
+.ro-update:has([data-ro-summary]) {
+	margin-top: 0;
+}
+.ro-update .ro-citation {
+	border-inline-start: 2px solid var(--line);
+	padding-inline-start: 0.85rem;
+	margin-block: 0.5rem;
+	overflow-wrap: anywhere;
+}

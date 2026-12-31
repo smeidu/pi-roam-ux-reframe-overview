@@ -1,3 +1,7 @@
+## [0.10.1]
+
+- **Create report** now replaces the setup form with the results. Expand citations in place, or use **← Update me** to return to the same time range, model and source selection without another model call.
+
 ## [0.10.0]
 
 - **Update me** now opens on one screen with **Time range**, **Model** and **Create report**. The last 24 hours and the project’s available default model are preselected. Choose 7 days, 30 days, all available history or a known board timestamp instead.

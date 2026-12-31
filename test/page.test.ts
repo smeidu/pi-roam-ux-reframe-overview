@@ -185,7 +185,8 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.wait(`document.querySelector('.ro-update [role=alert], [data-ro-summary]')`);
 		assert.match(await b.text(".ro-update"), /Private simulated summary/);
 		await b.click("[data-ro-summary] button");
-		await b.settled('[data-ro-source="1"]');
+		await b.settled('[data-ro-citation="1"]');
+		await b.click("[data-ro-back]");
 		await reveal(b, ".ro-evidence summary");
 		await b.click(".ro-evidence summary");
 		await b.click("[data-ro-board-only]");
@@ -577,6 +578,9 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await b.click("[data-ro-generate]");
 		await reveal(b, "[data-ro-summary]");
 		assert.match(await b.text("[data-ro-summary]"), /only cited board events/);
+		assert.equal(await b.evaluate(`!!document.querySelector('[data-ro-draft]').getClientRects().length`), false);
+		await reveal(b, "[data-ro-back]");
+		await b.click("[data-ro-back]");
 		await reveal(b, "[data-ro-draft]");
 		await b.click("[data-ro-draft]");
 		await reveal(b, "[name=boardDigest]");
@@ -1753,6 +1757,12 @@ it("briefs across project sessions with no board, checks coverage and opens the 
 		await b.click("[data-ro-generate]");
 		await b.settled("[data-ro-summary]");
 		assert.match(await b.text("[data-ro-summary]"), /bridge is closed/);
+		assert.equal(
+			await b.evaluate(
+				`Array.from(document.querySelectorAll('.ro-update select,[data-ro-generate],.ro-terms,.ro-evidence,.ro-usage')).some(e=>e.getClientRects().length>0)`,
+			),
+			false,
+		);
 		assert.equal(await b.evaluate(`document.querySelectorAll('[data-ro-summary] button').length`), 4);
 		assert(
 			await b.evaluate(
@@ -1760,12 +1770,19 @@ it("briefs across project sessions with no board, checks coverage and opens the 
 			),
 		);
 		if (process.env.OVERVIEW_SHOTS) {
-			await b.evaluate(`document.querySelector('[data-ro-summary]').scrollIntoView({block:'center'})`);
 			await b.screenshot(join(process.env.OVERVIEW_SHOTS, "summary-phone.png"));
 		}
 		await b.click("[data-ro-summary] button");
-		await b.wait(`document.activeElement?.dataset.roSource==='1'`);
-		assert.match(await b.text('.ro-evidence [data-ro-source="1"]'), /riverside/);
+		await b.settled('[data-ro-citation="1"] a');
+		assert.match(await b.text('[data-ro-citation="1"]'), /riverside/);
+		await b.click("[data-ro-back]");
+		await b.settled("[data-ro-generate]:enabled");
+		assert.equal(
+			await b.evaluate(`document.querySelector('[aria-label="Model"]').selectedOptions[0].text`),
+			"Demo Briefings · faux-1 (default)",
+		);
+		assert.equal(await b.evaluate(`document.querySelector('[aria-label="Time range"]').value`), "day");
+		await b.click(".ro-evidence summary");
 		await reveal(b, ".ro-evidence input");
 		await b.click(".ro-evidence input");
 		await b.wait(`!document.querySelector('[data-ro-summary]')`);

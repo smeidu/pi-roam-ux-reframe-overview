@@ -27,7 +27,7 @@ In **Plugins → Add plugin**, enter this Git source, review it and apply the ch
 git:github.com/smeidu/pi-roam-ux-reframe-overview@main
 ```
 
-A Pi owner installs plugins. The `main` branch lets Pi Roam check for updates. Approve an available update in **Plugins**. For a fixed release instead, use `git:github.com/smeidu/pi-roam-ux-reframe-overview@v0.10.0`. Tested with Pi Roam **1.12.0** and the built-in Coding, Files, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
+A Pi owner installs plugins. The `main` branch lets Pi Roam check for updates. Approve an available update in **Plugins**. For a fixed release instead, use `git:github.com/smeidu/pi-roam-ux-reframe-overview@v0.10.1`. Tested with Pi Roam **1.12.0** and the built-in Coding, Files, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
 
 Already following `main`? Check for updates before adding a source. Do not install a second copy. If your source is pinned to an earlier release, remove the **plugin source** in Plugins, then add the source above. Do not delete the board. Your existing boards stay in their projects; the internal plugin ID is unchanged.
 
@@ -56,7 +56,7 @@ Open a ticket in **Focus**. On a phone, swipe the queue horizontally or use **Ne
 
 ## Update me
 
-Open **Update me**, check **Time range** and **Model**, then click **Create report**. Your private report appears on the same screen. No board is required.
+Open **Update me**, check **Time range** and **Model**, then click **Create report**. Your private report replaces the form. Expand citations in place. **← Update me** returns to the same settings without another model call. No board is required.
 
 - **Time range** starts at **Last 24 hours**. Choose **Last 7 days**, **Last 30 days**, **All available history** or **Since** a known board timestamp after **Mark all seen**. Creating a report doesn’t mark anything seen.
 - **Model** preselects the project’s default (including inherited defaults) if available in a session where you have **Send** access. Otherwise choose an eligible model. With no default and just one option, that model is selected. If several sessions use the same model, you can change where usage is recorded. This does not change sources.

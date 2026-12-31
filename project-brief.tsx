@@ -154,7 +154,7 @@ function Review({
 				<ReadSession key={r.id} id={r.id} from={from} through={through} finish={finish} />
 			))}
 			{chosen && complete ? (
-				<Generate {...chosen} data={data} payload={payload} />
+				<Generate {...chosen} data={data} payload={payload} rooms={rooms} />
 			) : (
 				<button className="ro-primary" type="button" disabled>
 					Create report
@@ -355,11 +355,13 @@ function ModelPicker({
 	);
 }
 function Generate({
+	rooms,
 	room,
 	expected,
 	data,
 	payload,
 }: {
+	rooms: SessionRow[];
 	room: SessionRow;
 	expected: string;
 	data: BoardData;
@@ -396,6 +398,27 @@ function Generate({
 						? "Connecting…"
 						: "Needs Send access and an available session model."}
 				</small>
+			</>
+		);
+	if (result?.key === key && result.lines)
+		return (
+			<>
+				<button
+					className="ro-link"
+					data-ro-back=""
+					type="button"
+					onClick={(e) => {
+						const form = e.currentTarget.closest(".ro-update");
+						set(undefined);
+						requestAnimationFrame(() => {
+							form?.querySelector<HTMLSelectElement>("select:not(:disabled)")?.focus({ preventScroll: true });
+							form?.closest(".ro-overview")?.scrollTo(0, 0);
+						});
+					}}
+				>
+					← Update me
+				</button>
+				<Summary lines={result.lines} extra={extra} board={data} rooms={rooms} />
 			</>
 		);
 	return (
@@ -444,20 +467,28 @@ function Generate({
 			{result &&
 				(result.key !== key ? (
 					<p>Sources or model changed. Create a new report.</p>
-				) : !result.lines ? (
-					<p role="alert">No usable citations returned. Check the sources.</p>
 				) : (
-					<Summary lines={result.lines} extra={extra} />
+					<p role="alert">No usable citations returned. Check the sources.</p>
 				))}
 		</>
 	);
 }
-function Summary({ lines, extra }: { lines: SummaryLine[]; extra: ReturnType<typeof packet>["extra"] }) {
+function Summary({
+	lines,
+	extra,
+	board,
+	rooms,
+}: {
+	board: BoardData;
+	rooms: SessionRow[];
+	lines: SummaryLine[];
+	extra: ReturnType<typeof packet>["extra"];
+}) {
 	const ref = useRef<HTMLDivElement>(null);
 	const count = new Set(extra.map((r) => r.id)).size;
 	useEffect(() => {
-		ref.current?.focus();
-		ref.current?.scrollIntoView({ block: "start" });
+		ref.current?.focus({ preventScroll: true });
+		ref.current?.closest(".ro-overview")?.scrollTo(0, 0);
 	}, []);
 	return (
 		<div data-ro-summary="" ref={ref} tabIndex={-1}>
@@ -482,22 +513,7 @@ function Summary({ lines, extra }: { lines: SummaryLine[]; extra: ReturnType<typ
 							<article key={`${source}-${text}`}>
 								<p>{text}</p>
 								{[...new Set([source, ...(also ?? [])])].map((n) => (
-									<button
-										type="button"
-										key={n}
-										className="ro-link"
-										onClick={(e) => {
-											const target = e.currentTarget
-												.closest(".ro-update")
-												?.querySelector<HTMLElement>(`[data-ro-source="${n}"]`);
-											const detail = target?.closest("details");
-											if (detail) detail.open = true;
-											target?.focus();
-											target?.scrollIntoView({ block: "center" });
-										}}
-									>
-										{extra.find((d) => d.source === n)?.session ?? "Board"} · {n} ↗
-									</button>
+									<Citation key={n} number={n} board={board} extra={extra} rooms={rooms} />
 								))}
 							</article>
 						))}
@@ -505,5 +521,46 @@ function Summary({ lines, extra }: { lines: SummaryLine[]; extra: ReturnType<typ
 				);
 			})}
 		</div>
+	);
+}
+
+function Citation({
+	number,
+	board,
+	extra,
+	rooms,
+}: {
+	number: number;
+	board: BoardData;
+	extra: ReturnType<typeof packet>["extra"];
+	rooms: SessionRow[];
+}) {
+	const [open, toggle] = useState(false);
+	const reply = extra.find((r) => r.source === number);
+	const event = board.find((d) => d.source === number);
+	const source = reply ?? event;
+	const room = reply && rooms.find((r) => r.id === reply.id);
+	if (!source) return null;
+	return (
+		<>
+			<button type="button" className="ro-link" aria-expanded={open} onClick={() => toggle(!open)}>
+				{reply?.session ?? "Board"} · {number} {open ? "▴" : "▾"}
+			</button>
+			{open && (
+				<div className="ro-citation" data-ro-citation={number}>
+					<small>
+						{event ? `${event.by} · ` : ""}
+						{time(Date.parse(source.at))}
+					</small>
+					{event && (
+						<p>
+							<strong>{event.event}</strong>
+						</p>
+					)}
+					{source.excerpt && <p className="ro-text">{source.excerpt}</p>}
+					{room && <a href={room.href}>Open session ↗</a>}
+				</div>
+			)}
+		</>
 	);
 }
