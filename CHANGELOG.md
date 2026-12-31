@@ -1,3 +1,8 @@
+## [0.10.0]
+
+- **Update me** now opens on one screen with **Time range**, **Model** and **Create report**. The last 24 hours and the project’s available default model are preselected. Choose 7 days, 30 days, all available history or a known board timestamp instead.
+- Opening the form prepares accessible project sources without calling a model. Expand **Sources** to check excerpts, exclude sessions or use board activity only. Only **Create report** sends the selected material to the provider. Charges may apply. The private report appears inline with citations, not in chat.
+
 ## [0.9.3]
 
 - Overview now uses a compact Kanban icon in project rows and pinned shortcuts. The 12 px drawing sits inside the existing icon slot, keeping labels and click targets in place on desktop and phone.

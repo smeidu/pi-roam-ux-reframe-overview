@@ -1137,8 +1137,7 @@
 	min-height: 6rem;
 	width: 100%;
 }
-.ro-review,
-.ro-ai {
+.ro-review {
 	background: color-mix(in srgb, var(--blue) 8%, var(--paper));
 	padding: 1rem;
 	border-inline-start: 3px solid var(--blue);
@@ -1386,13 +1385,36 @@
 .ro-update [data-ro-summary] article {
 	padding-block: 0.55rem;
 }
-.ro-terms p {
-	margin-block: 0.35rem;
+.ro-update .ro-terms {
+	line-height: 1.45;
+	max-width: 70ch;
+}
+.ro-update .ro-ai details {
+	padding-block: 0.65rem;
+}
+.ro-update .ro-evidence > small {
+	display: block;
+	margin-top: 0.55rem;
+}
+.ro-update .ro-ai .ro-usage {
+	border: 0;
+	padding: 0;
+}
+.ro-update .ro-ai .ro-usage summary {
+	font-size: 0.875rem;
+}
+.ro-update .ro-ai .ro-primary {
+	min-height: 2.4rem;
+}
+@media (width < 48rem) {
+	.ro-update .ro-ai .ro-primary {
+		width: 100%;
+	}
 }
 .ro-update [data-ro-summary] {
 	scroll-margin-block-start: 1rem;
-	background: var(--paper);
-	padding: 1rem;
+	border-top: 1px solid var(--line);
+	padding-block: 1rem;
 }
 .ro-update [data-ro-summary] .ro-link {
 	font-size: 0.875rem;

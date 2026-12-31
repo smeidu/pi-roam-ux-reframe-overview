@@ -21,19 +21,20 @@ export function Update({
 	seen: number;
 	open: (id: string) => void;
 }) {
-	const [period, setPeriod] = useState<Period>("week");
+	const [period, setPeriod] = useState<Period>("day");
 	const [now] = useState(Date.now);
 	const [draft, edit] = useState<{ revision: number; text: string }>();
 
 	const since = seen > 0 ? board.activity[board.revision - seen]?.at : undefined;
-	const range = period === "seen" && since === undefined ? "week" : period;
+	const range = period === "seen" && since === undefined ? "day" : period;
 	const { data, partial, from, rows } = updates(board, seen, range, now);
 	return (
 		<section className="ro-update">
-			<div className="ro-row">
-				<h2>Update me</h2>
+			<h2>Update me</h2>
+			<label>
+				Time range
 				<select
-					aria-label="Activity period"
+					aria-label="Time range"
 					value={range}
 					disabled={!!draft}
 					onChange={(e) => setPeriod(e.target.value as Period)}
@@ -41,10 +42,11 @@ export function Update({
 					{since !== undefined && <option value="seen">Since {time(since)}</option>}
 					<option value="day">Last 24 hours</option>
 					<option value="week">Last 7 days</option>
+					<option value="month">Last 30 days</option>
 					<option value="all">All available history</option>
 				</select>
-			</div>
-			<ProjectBrief key={`${range}-${from}`} workspace={workspace} data={data} from={from ?? now} />
+			</label>
+			<ProjectBrief workspace={workspace} data={data} from={from ?? now} />
 			{(rows.length > 0 || draft) && (
 				<div className="ro-row">
 					<h3>Board activity{rows.length ? ` · ${rows.length}` : ""}</h3>
