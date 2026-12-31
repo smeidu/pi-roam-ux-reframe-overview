@@ -1511,6 +1511,16 @@ it("pins a personal Overview in the sidebar with and without session pins", asyn
 		await b.wait(`!document.querySelector('${action}')`);
 		const heading = sidebar ? "[data-ia-group=pinned]" : ".ro-pinned-label";
 		await b.settled(heading);
+		const checkIcon = async (target: string, minHeight: number) => {
+			const slot = await b.box(`${target} svg`),
+				glyph = await b.box(`${target} svg path`);
+			assert.equal(slot.width, 20);
+			assert.equal(glyph.width, 12);
+			assert.equal(glyph.x + glyph.width / 2, slot.x + slot.width / 2);
+			assert((await b.box(target)).height >= minHeight);
+		};
+		await checkIcon(link, 32);
+		await checkIcon(`${shortcut} a`, 32);
 		await shot("sidebar-alone");
 		assert.match(await b.text(shortcut), /Field guide/);
 		const other = await person(server, { name: "Another reader", in: [store.pi] }, ctx);
@@ -1585,6 +1595,7 @@ it("pins a personal Overview in the sidebar with and without session pins", asyn
 		await b.settled(`[data-coding-drawer] ${shortcut} a`);
 		await b.settled(`[data-coding-drawer] ${shortcut} [data-ro-more]`);
 		await b.wait(`!document.querySelector("[data-coding-drawer-kept]")?.getAnimations().length`);
+		await checkIcon(`[data-coding-drawer] ${shortcut} a`, 40);
 		await shot("drawer");
 		await b.click(`${shortcut} [data-ro-more]`);
 		await b.settled(action);

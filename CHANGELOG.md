@@ -1,3 +1,7 @@
+## [0.9.3]
+
+- Overview now uses a compact Kanban icon in project rows and pinned shortcuts. The 12 px drawing sits inside the existing icon slot, keeping labels and click targets in place on desktop and phone.
+
 ## [0.9.2]
 
 - Removed the decorative banners from Briefing and Focus, the Kanban card covers and the Show/Hide illustrations control. Headings and cards now use the available space for project details on desktop and phone.
