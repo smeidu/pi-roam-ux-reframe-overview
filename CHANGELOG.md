@@ -1,3 +1,12 @@
+## [0.8.0]
+
+- **Briefing** opens first. See review requests, handovers, agent questions and drafts before the rest of the board. Choose **New task** when you need the composer. Hide illustrations for a quieter view.
+- **Board** gives populated stages more room. **List** keeps the compact checklist. Open a ticket in **Focus** and move through the queue without accepting, completing or sending anything.
+- **Ask a teammate to review** without handing over ownership. Post a team check-in, address it to someone, or revisit earlier decisions with their authors, reasons and source links. **Unpinning a decision now keeps it in shared history.**
+- **Update me** starts with a no-AI activity list. Choose a session’s provider and explicitly generate a private, source-linked briefing. No chat turn or tools. Session Send access is required, provider charges may apply, and usage is recorded. A team draft starts from board events only and is never posted automatically.
+
+Existing boards, ticket conversations, shared pins and personal sidebar shortcuts carry over. Tested with Pi Roam 1.12.0, standalone and with UX-reframe Sidebar and UI Themes.
+
 ## [0.7.0]
 
 - Open **⋯** on a project’s **Overview** row and choose **Pin to sidebar**. The project name and Overview icon appear in **Pinned**, above your pinned sessions. Open it even when the project is folded.
