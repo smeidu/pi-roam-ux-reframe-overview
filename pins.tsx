@@ -135,6 +135,8 @@ function FileLink({
 }
 
 type Props = {
+	hasDecision: boolean;
+	editDecision: () => void;
 	workspace: WorkspaceId;
 	rooms: Room[];
 	pins: Pin[];
@@ -143,6 +145,8 @@ type Props = {
 	moreSessions: ReactNode;
 };
 function Choose({
+	hasDecision,
+	editDecision,
 	workspace,
 	rooms,
 	location,
@@ -175,9 +179,7 @@ function Choose({
 					Done
 				</button>
 			</div>
-			<small>
-				Choose a mini app, document or canvas from the project or a session. Pinning doesn’t grant access.
-			</small>
+			<small>Choose an item from the project or a session. Pinning doesn’t grant access.</small>
 			<div className="ro-row">
 				<div className="ro-location">
 					<select
@@ -210,6 +212,17 @@ function Choose({
 						Choose project file
 					</button>
 				)}
+				<button
+					type="button"
+					data-ro-pin=""
+					disabled={pending}
+					onClick={() => {
+						close();
+						editDecision();
+					}}
+				>
+					{hasDecision ? "Edit decision" : "Pin a decision"}
+				</button>
 			</div>
 			{Picker && location && sheet.isOpen("file") && (
 				<Picker
@@ -290,7 +303,7 @@ export function Pins({ target, manage, ...props }: Props & { target: HTMLSpanEle
 						aria-expanded={open}
 						onClick={() => show(!open)}
 					>
-						{pins.length ? "Edit pins" : "Pin item"}
+						Add/Edit Pins
 					</button>,
 					target,
 				)}
