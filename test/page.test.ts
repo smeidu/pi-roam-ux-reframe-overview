@@ -339,7 +339,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 		await reveal(b, ".ro-pins a");
 		assert(
 			await b.evaluate(
-				`Array.from(document.querySelectorAll('.ro-shortcut')).every(x=>getComputedStyle(x).backgroundColor==='rgb(255, 255, 255)')`,
+				`Array.from(document.querySelectorAll('.ro-pins a .ro-pin-cover'),x=>getComputedStyle(x.closest('.ro-shortcut')).backgroundColor==='rgb(255, 255, 255)'&&x.dataset.cover).join(',')==='clock,list,page,table'`,
 			),
 		);
 		if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "pinned.png"));
@@ -717,7 +717,7 @@ it("opens a real project in an isolated Pi, persists a board and offers only its
 			await b.wait(`document.querySelectorAll('.ro-pins a').length===4`);
 			assert(
 				await b.evaluate(
-					`Array.from(document.querySelectorAll('.ro-shortcut')).every(x=>getComputedStyle(x).backgroundColor==='rgb(255, 255, 255)')`,
+					`Array.from(document.querySelectorAll('.ro-pins a .ro-pin-cover'),x=>getComputedStyle(x.closest('.ro-shortcut')).backgroundColor==='rgb(255, 255, 255)'&&x.dataset.cover).join(',')==='clock,list,page,table'`,
 				),
 			);
 			if (process.env.OVERVIEW_SHOTS) await b.screenshot(join(process.env.OVERVIEW_SHOTS, "briefing-ember.png"));

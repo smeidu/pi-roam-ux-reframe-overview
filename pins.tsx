@@ -9,17 +9,14 @@ import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import { Files } from "@earendil-works/pi-roam/v1/files";
 import type { Location } from "@earendil-works/pi-roam/v1/harness";
 import {
-	AppsIcon,
 	CloseSmallIcon,
 	createPortal,
-	DescriptionIcon,
 	ErrorLine,
 	FolderIcon,
 	KeyboardArrowDownIcon,
 	useAction,
 	useComponent,
 	useHeld,
-	useKindIcon,
 	useLinks,
 	useLocate,
 	useNames,
@@ -30,19 +27,20 @@ import { FilePane, FilePicker } from "@earendil-works/pi-roam/v1/web/files";
 import { useNearestDefaults } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ReactNode, useState } from "react";
 import type { Pin } from "./contract.ts";
+import { PinCover } from "./pin-cover.tsx";
 import { pinKey, pinLimit, pinType, projectPath } from "./pin-model.ts";
 import type { Change, Room } from "./work.tsx";
 
 function Item({ row }: { row: ThingListRow }) {
-	const icon = useKindIcon();
 	const names = useNames();
 	const type = pinType(row);
-	const Icon = type === "Mini app" ? AppsIcon : icon(row.kind);
+	if (!type) return null;
+	const name = names.thing(row.kind, row.name);
 	return (
 		<>
-			<Icon />
+			<PinCover kind={type} name={name} />
 			<span>
-				<strong>{names.thing(row.kind, row.name)}</strong>
+				<strong>{name}</strong>
 				<small>{type}</small>
 			</span>
 		</>
@@ -81,11 +79,12 @@ function FileLink({
 	const file = useHeld(Files, location && !room ? { workspace, machine: location.machine } : undefined, []);
 	const files = file.kind === "ready" ? file.held.plain : undefined;
 	const action = useAction(files);
+	const name = path.split("/").at(-1) ?? path;
 	const label = (
 		<>
-			<DescriptionIcon />
+			<PinCover kind="File" name={name} />
 			<span>
-				<strong>{path.split("/").at(-1)}</strong>
+				<strong>{name}</strong>
 				<small>{room ? "Project file" : "Download file"}</small>
 			</span>
 		</>

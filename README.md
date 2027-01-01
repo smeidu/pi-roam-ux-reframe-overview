@@ -27,7 +27,7 @@ In **Plugins → Add plugin**, enter this Git source, review it and apply the ch
 git:github.com/smeidu/pi-roam-ux-reframe-overview@main
 ```
 
-A Pi owner installs plugins. The `main` branch lets Pi Roam check for updates. Approve an available update in **Plugins**. For a fixed release instead, use `git:github.com/smeidu/pi-roam-ux-reframe-overview@v0.11.0`. Tested with Pi Roam **1.12.0** and the built-in Coding, Files, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
+A Pi owner installs plugins. The `main` branch lets Pi Roam check for updates. Approve an available update in **Plugins**. For a fixed release instead, use `git:github.com/smeidu/pi-roam-ux-reframe-overview@v0.12.0`. Tested with Pi Roam **1.12.0** and the built-in Coding, Files, Sessions, Agent harness, Pane layout and Workspaces plugins. The plugin identifier is `smeidu.reframe.overview`. The package is distributed through GitHub, not npm.
 
 Already following `main`? Check for updates before adding a source. Do not install a second copy. If your source is pinned to an earlier release, remove the **plugin source** in Plugins, then add the source above. Do not delete the board. Your existing boards stay in their projects; the internal plugin ID is unchanged.
 
@@ -46,7 +46,7 @@ Already following `main`? Check for updates before adding a source. Do not insta
 
 ## Briefing, Board and Focus
 
-Pinned items sit above **Briefing**, **Board** and **Update me**. **Briefing** puts requests to you first. The counts come from the board and visible sessions, not an AI call. Open **Board** and switch between **Kanban View** for cards and **List View** for checkboxes. The **Mine only** filter applies to both layouts. With just one busy stage, its cards spread out and the empty stages stay available.
+The pinned app launcher sits above **Briefing**, **Board** and **Update me**. **Briefing** puts requests to you first. The counts come from the board and visible sessions, not an AI call. Open **Board** and switch between **Kanban View** for cards and **List View** for checkboxes. The **Mine only** filter applies to both layouts. With just one busy stage, its cards spread out and the empty stages stay available.
 
 Open a ticket in **Focus**. On a phone, swipe the queue horizontally or use **Next**. Next only navigates. **Mark reviewed** clears the draft reminder without completing or publishing the work. [Phone view](docs/focus-phone.png)
 
@@ -83,6 +83,8 @@ Your shortcut appears in **Pinned** with the project name, even if the project i
 These shortcuts are personal, unlike the shared board pins below. They follow project renames and don’t grant access. Overview works with the standard Coding sidebar and the collapsible Pinned section in [UX-reframe · IA + Sidebar Usability](https://github.com/smeidu/pi-roam-ux-reframe-sidebar).
 
 ## Pin mini apps and files
+
+The launcher shows a thumbnail above each name. Thumbnails are drawn locally from the name, item type and file extension. They are not live previews and do not run apps or read file contents.
 
 Choose **Pin item** at the top of a shared board. Once you have a pin, the button reads **Edit pins**.
 
